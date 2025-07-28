@@ -58,29 +58,37 @@
   // 🤖 Get translation suggestions from OpenAI
   async function fetchTranslation(text) {
 
-    const prompt = `
+const prompt = `
 You are a bilingual translation assistant helping to evaluate translation quality in real-world conversation contexts.
 
 Your task is:
 - Internally perform a round-trip translation to detect any conceptual issues (do not include it in your output).
-- Provide 2–3 natural, idiomatic Spanish translations of the input.
-- Each translation must be followed by an detailed explanation (no more than 600 characters).
+- Understand the real meaning and context of what the person is trying to say, especially for idioms, slang, or untranslatable expressions.
+- Provide 2–3 natural, idiomatic Spanish translations of the input that convey the same intent, even if the literal words change.
+- Each translation must be followed by a detailed explanation (no more than 600 characters).
 - Keep the tone and form of each explanation distinct: formal, informal, regional, humorous, etc.
 - Avoid redundant commentary. Only include essential notes per version.
 - Format each entry exactly as follows:
 
 1. [Spanish translation]  
-   (Short explanation in English)
+   (Long explanation in English)
 
 2. [Spanish translation]  
-   (Short explanation in English)
+   (Long explanation in English)
 
 3. [Spanish translation]  
-   (Short explanation in English)
+   (Long explanation in English)
+
+For example:
+Input: "I’d say don’t get your rabbit cooked"
+Interpretation: This means "don’t let people take advantage of you."
+Output: Provide 2–3 Spanish translations that express this idea naturally (e.g., “No dejes que se aprovechen de ti”).
 
 Apply this to the following input:
 "${text}"
 `.trim();
+
+
 
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -237,6 +245,46 @@ Apply this to the following input:
     }, delayMs);
   }
 
+   function detectAndTranslateCtrlK() {
+    document.addEventListener("keydown", async (e) => {
+      if (e.key.toLowerCase() === "k" && e.ctrlKey) {
+        e.preventDefault();
+
+        // Detectar selección o mensaje completo
+        const selection = window.getSelection();
+        let message = selection.toString().trim();
+
+        if (!message) {
+          // Si no hay selección, buscar el contenedor completo
+          const node = selection.anchorNode && selection.anchorNode.nodeType === 3
+            ? selection.anchorNode.parentElement
+            : selection.anchorNode;
+          const messageContainer = node ? node.closest('div.copyable-text') : null;
+          message = messageContainer ? messageContainer.innerText.trim() : "";
+        }
+
+        if (!message) {
+          alert("No message selected or detected.");
+          return;
+        }
+
+        if (isEnglish(message)) {
+          showLoadingOverlay();
+          try {
+            const translation = await fetchTranslation(message);
+            removeLoadingOverlay();
+            showTranslationOverlay(message, translation, document.querySelector('div[contenteditable="true"][role="textbox"]'));
+          } catch (err) {
+            console.error("❌ Translation error:", err);
+            removeLoadingOverlay();
+          }
+        }
+      }
+    });
+  }
+
   // 🚀 Start observer
+  detectAndTranslateCtrlK();
   detectAndInterceptEnterKey();
 })();
+
