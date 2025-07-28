@@ -1,22 +1,42 @@
 {
   "manifest_version": 3,
-  "name": "WhatsApp Translator Assistant",
-  "description": "Traduce tus mensajes en WhatsApp Web antes de enviarlos.",
+  "name": "WhatsApp Web Translator",
   "version": "1.0",
-  "permissions": ["scripting", "activeTab"],
-  "host_permissions": ["https://web.whatsapp.com/*"],
-  "background": {
-    "service_worker": "background.js"
-  },
+  "description": "Detects selected English text in WhatsApp Web and suggests Spanish translations with contextual nuance.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://api.openai.com/*"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://web.whatsapp.com/*"],
-      "js": ["content.js"],
-      "run_at": "document_idle"
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "content/helpers.js",
+        "content/translator.js",
+        "content/ui.js",
+        "content/listeners-global.js",
+        "content/listeners-input.js",
+        "content/content.js"
+      ]
     }
   ],
   "action": {
-    "default_icon": "icons/icon.png",
-    "default_title": "Traducir antes de enviar"
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icon.png",
+      "48": "icon.png",
+      "128": "icon.png"
+    }
+  },
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
   }
 }
