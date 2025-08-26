@@ -1,42 +1,32 @@
 {
   "manifest_version": 3,
   "name": "WhatsApp Web Translator",
-  "version": "1.0",
-  "description": "Detects selected English text in WhatsApp Web and suggests Spanish translations with contextual nuance.",
-  "permissions": [
-    "storage",
-    "activeTab",
-    "scripting"
-  ],
-  "host_permissions": [
-    "https://api.openai.com/*"
-  ],
+  "version": "1.2.1",
+  "description": "Translate and replace the WhatsApp Web composer text reliably.",
+  "permissions": ["storage", "activeTab", "scripting", "clipboardRead", "clipboardWrite"],
+  "host_permissions": ["https://web.whatsapp.com/*", "https://api.openai.com/*"],
+  "background": { "service_worker": "background.js" },
+  "commands": {
+    "translate_current": {
+      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "description": "Translate the current WhatsApp composer text"
+    }
+  },
   "content_scripts": [
     {
-      "matches": [
-        "https://web.whatsapp.com/*"
-      ],
+      "matches": ["https://web.whatsapp.com/*"],
+      "run_at": "document_idle",
       "js": [
+        "content/lang-detector.js",
         "content/helpers.js",
         "content/translator.js",
         "content/ui.js",
         "content/listeners-global.js",
-        "content/listeners-input.js",
+        "content/commands-bridge.js",
         "content/content.js"
       ]
     }
   ],
-  "action": {
-    "default_popup": "popup/popup.html",
-    "default_icon": {
-      "16": "icon.png",
-      "48": "icon.png",
-      "128": "icon.png"
-    }
-  },
-  "icons": {
-    "16": "icon.png",
-    "48": "icon.png",
-    "128": "icon.png"
-  }
+  "action": { "default_popup": "popup/popup.html" },
+  "icons": { "16": "icon.png", "48": "icon.png", "128": "icon.png" }
 }
