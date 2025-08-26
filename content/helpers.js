@@ -14,42 +14,56 @@ const norm = s => (s || "").replace(/\u200B|\u00A0/g, " ");
 
 // ---------- Detección EN/ES robusta ----------
 const ES_CHARS = /[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
-const ES_STRONG = /\b(hola|buenos|buenas|soy|estoy|gracias|por\s+favor|quería|quisiera|disculpa|perdón|usted|ustedes|vos|vosotros)\b/i;
-const ES_STOP  = /\b(que|de|la|el|y|a|en|no|es|si|lo|me|te|se|mi|tu|ya|pero|porque|para|con|por|esto|eso|esta|está|eres|soy|muy|mas|más|también|tienes|tengo)\b/i;
-const EN_STOP  = /\b(the|and|or|is|are|you|your|to|of|in|that|for|it|on|this|with|be|have|has|had|do|does|did|not|just|really|maybe|hello|hi|thanks|please|try|trying|want|need|will|would|could|should|like|love|i|im|i'm)\b/i;
+
+// Señales FUERTES (poco ambiguas)
+const ES_STRONG = /\b(hola|gracias|por\s+favor|disculpa|perd[oó]n|buenos|buenas|estoy|est[aá]s|est[aá]|soy|eres|quiero|puedo|tengo|usted|ustedes|vos|vosotros)\b/i;
+
+// Frases cortas muy comunes en ES (sin tildes)
+const ES_COMMON_SHORT = /\b(no\s+pasa\s+nada|no\s+hay\s+problema(s)?|de\s+nada|qué\s+tal|que\s+tal|como\s+estas|como\s+esta|buen\s+d[ií]a|buenas\s+tardes|buenas\s+noches)\b/i;
+
+// Léxico español poco ambiguo (amplía con jerga regional)
+const ES_LEX = /\b(mucho|mucha|muchos|muchas|pasa|nada|problema|sucede|vale|listo|oye|anda|pues|faena|chamba|curro|laburo|pega|brete|jale)\b/i;
+
+// Stopwords españolas ≥3 letras
+const ES_LONG = /\b(porque|tamb[ií]en|entonces|cuando|donde|ahora|siempre|nunca|sobre|despu[eé]s|antes|tod[oau]s?)\b/i;
+
+// Stopwords inglés ≥3 letras + contracciones
+const EN_STOP  = /\b(the|and|for|you|your|with|have|has|should|would|could|really|maybe|hello|thanks|please|because|going|gonna|wanna|need|want|will|been|were|just|from|into|about|around|between|before|after|always|never|today|tomorrow)\b/i;
+const EN_CONTR = /\b(i'm|you're|he's|she's|it's|we're|they're|i've|you've|we've|they've|can't|won't|don't|doesn't|isn't|aren't|didn't|hasn't|haven't)\b/i;
 
 function tokenCount(s){ return (String(s).trim().match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+/g) || []).length; }
 function asciiOnly(s){ return /^[\x00-\x7F]+$/.test(String(s)); }
 
 function isProbablySpanish(s) {
   const t = String(s || "");
-  if (ES_CHARS.test(t)) return true;                        // tildes/¿¡ → español
-  if (ES_STRONG.test(t)) return true;                       // señales fuertes (hola, soy, por favor…)
-  if (ES_STOP.test(t) && tokenCount(t) >= 2) return true;   // ≥2 tokens con stopwords ES
+  if (ES_CHARS.test(t)) return true;
+  if (ES_STRONG.test(t)) return true;
+  if (ES_COMMON_SHORT.test(t)) return true;
+  if (tokenCount(t) >= 2 && (ES_LEX.test(t) || ES_LONG.test(t))) return true; // ✅ jerga + “mucha/mucho…”
   return false;
 }
-
 function isProbablyEnglish(s) {
   const t = String(s || "");
   let score = 0;
-  if (EN_STOP.test(t)) score += 2;                          // señales EN
-  if (!ES_CHARS.test(t) && /[A-Za-z]/.test(t)) score += 1;  // ascii + letras
-  // Regla robusta: si es ASCII y ≥2 palabras y NO parece ES → asume EN
+  if (EN_STOP.test(t)) score += 2;
+  if (EN_CONTR.test(t)) score += 1;
+  if (!ES_CHARS.test(t) && /[A-Za-z]/.test(t)) score += 1;
   if (asciiOnly(t) && tokenCount(t) >= 2 && !isProbablySpanish(t)) return true;
   return score >= 2;
 }
-
 function detectLanguage(s) {
-  const es = isProbablySpanish(s);
-  const en = isProbablyEnglish(s);
-  if (es && !en) return "es";
-  if (en && !es) return "en";
-  // Empate: prioriza ES si hay señales fuertes; luego acentos; luego heurística ASCII
-  if (ES_STRONG.test(s || "")) return "es";
-  if (ES_CHARS.test(s || "")) return "es";
-  if (asciiOnly(s) && tokenCount(s) >= 2) return "en";
-  return "en";
+  try {
+    if (window.WAT_LD && typeof window.WAT_LD.detect === "function") {
+      const r = window.WAT_LD.detect(s || "");
+      // 🧠 Estrategia de desempate usando contexto guardado por chat (opcional)
+      // TODO: si quieres, guarda el último idioma por chat en chrome.storage y úsalo si r.conf < 0.65
+      return r.lang; // "es" | "en"
+    }
+  } catch {}
+  // fallback a la heurística previa si algo falla
+  return isProbablySpanish(s) ? "es" : "en";
 }
+
 
 // ---------- localizar el composer ----------
 function getAllVisibleContentEditables() {
@@ -151,7 +165,6 @@ async function replaceComposerText(message) {
     }
 
     setCaretToEnd(el);
-
     if (prevClip !== null) setTimeout(()=>navigator.clipboard.writeText(prevClip).catch(()=>{}), 120);
 
     return getComposerText(el) === want;
