@@ -1,16 +1,20 @@
-// =======================
-// ui.js — Overlay con parser robusto
-// - Enter: reemplaza en el composer y mantiene foco (2º Enter envía)
-// - ↑/↓ para moverse entre opciones; clic también acepta
-// - Título auto ES/EN según contenido
-// - Sin barra de shortcuts
-// =======================
+// content/ui.js
+// Overlay de sugerencias: mejor opción + “Mostrar 2 más”.
+// Garantiza que la explicación NUNCA quede dentro del texto clickeable (azul).
 
 (() => {
   "use strict";
 
   const ID_WRAP = "translator-overlay";
   const ID_LOADING = "loading-overlay";
+
+  async function getUiLang() {
+    try {
+      const u = await window.WAT_PROFILE?.getUserProfile?.();
+      const lang = (u?.lang || u?.native_lang || "es").toLowerCase();
+      return lang.startsWith("en") ? "en" : "es";
+    } catch { return "es"; }
+  }
 
   function showLoadingOverlay() {
     removeLoadingOverlay();
@@ -31,79 +35,132 @@
     if (el) el.remove();
   }
 
-  // ---------- Parser robusto ----------
-  function parseOptions(raw) {
-    const blocks = String(raw || "")
-      .trim()
-      .split(/\n(?=\d+\.\s)/); // separa por opciones numeradas
+  // --- Util: separar explicación de cualquier forma “pegada” ---
+  function splitTranslationAndExplanation(raw) {
+    // Normaliza saltos
+    const text = String(raw || "").replace(/\r\n/g, "\n").trim();
 
-    const out = [];
-    for (const blk of blocks) {
-      let s = blk.trim();
-
-      // Elimina numeración "1. "
-      s = s.replace(/^\s*\d+\.\s*/, "");
-
-      // Divide en líneas (por si la explicación viene en la siguiente línea)
-      const lines = s.split(/\n+/).map(x => x.trim()).filter(Boolean);
-
-      // 1) Candidato de traducción = primera línea
-      let trans = lines.shift() || "";
-      let expl = "";
-
-      // 2) Si la siguiente línea es "(...)" → explicación
-      if (lines.length && /^\(.*\)$/.test(lines[0])) {
-        expl = lines.shift();
-      } else {
-        // 3) Explicación al final de la misma línea
-        const m = trans.match(/^(.*?)(?:\s*\(([^()]{6,})\))\s*$/);
-        if (m) {
-          trans = m[1].trim();
-          expl = `(${m[2].trim()})`;
-        }
-      }
-      expl = expl.replace(/^\(|\)$/g, "").trim();
-      if (trans) out.push({ trans, expl });
+    // 1) Si la última línea es exactamente "(...)" → explicación
+    let lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    let expl = "";
+    if (lines.length >= 2 && /^\(.*\)$/.test(lines[lines.length - 1])) {
+      expl = lines.pop().replace(/^\(|\)$/g, "").trim();
     }
-    return out;
+
+    // 2) Aún así, si quedaron líneas de solo paréntesis en medio, extráelas
+    const kept = [];
+    for (const l of lines) {
+      if (/^\(.*\)$/.test(l) && !expl) {
+        expl = l.replace(/^\(|\)$/g, "").trim();
+      } else {
+        kept.push(l);
+      }
+    }
+    let main = kept.join("\n").trim();
+
+    // 3) Si el modelo metió “( … )” al FINAL de la misma línea → córtalo
+    //    Evita cortar paréntesis cortos tipo "(?)" en URLs etc.: exigimos 6+ chars dentro.
+    main = main.replace(/\s*\(([^\n()]{6,})\)\s*$/g, (_m, g1) => {
+      if (!expl) expl = String(g1 || "").trim();
+      return ""; // quita del botón
+    }).trim();
+
+    return { trans: main, expl };
   }
 
-  // Detección simple para el título del overlay
-  const ES_CHARS = /[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
-  const ES_STOP = /\b(que|de|la|el|y|a|en|no|es|si|lo|me|te|se|mi|tu|ya|pero|porque|para|con|por|esto|eso|esta|hola|gracias)\b/i;
-  function guessUiLang(options) {
-    const text = options.map(o => o.trans).join(" ");
-    return (ES_CHARS.test(text) || ES_STOP.test(text)) ? "es" : "en";
+  // --- Detección de opciones verdaderas (1.)/(1)) con explicación debajo ---
+  function looksLikeOptions(text) {
+    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+    const idxs = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*\d+[.)]\s+/.test(lines[i])) idxs.push(i);
+    }
+    if (idxs.length < 2) return false;
+
+    let explPairs = 0;
+    for (const i of idxs) {
+      const next = (lines[i + 1] || "").trim();
+      const next2 = (lines[i + 2] || "").trim();
+      if (/^\(.*\)$/.test(next) || (/^\(.*\)$/.test(next2) && !/^\s*\d+[.)]\s+/.test(next))) {
+        explPairs++;
+      }
+    }
+    return explPairs >= 2;
   }
 
-  // ---------- Overlay ----------
-  function showTranslationOverlay(original, translation) {
+  function parseOptions(raw) {
+    const src = String(raw || "").trim().replace(/\r\n/g, "\n");
+
+    if (looksLikeOptions(src)) {
+      const parts = src.split(/\n(?=\d+[.)]\s+)/);
+      const items = [];
+      for (let p of parts) {
+        p = p.trim().replace(/^\d+[.)]\s+/, "");
+        const { trans, expl } = splitTranslationAndExplanation(p);
+        if (trans) items.push({ trans, expl });
+      }
+      return items.length ? items : [{ trans: src, expl: "" }];
+    }
+
+    // Caso normal: 1 bloque (mejor opción)
+    const { trans, expl } = splitTranslationAndExplanation(src);
+    return trans ? [{ trans, expl }] : [];
+  }
+
+  function renderOption(container, item, onChoose) {
+    const block = document.createElement("div");
+    block.style = "margin-top:12px;padding:12px;border:1px solid #e0e0e0;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.04);outline:none;";
+    block.tabIndex = 0;
+
+    const btn = document.createElement("button");
+    btn.textContent = item.trans; // ← SOLO traducción, sin explicación
+    btn.style = [
+      "all:unset;cursor:pointer;font-weight:700;font-size:18px;color:#1259d6;",
+      "display:block;margin-bottom:8px;line-height:1.35;word-break:break-word;white-space:pre-wrap;"
+    ].join("");
+    btn.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); onChoose(item.trans); }, { once:true });
+    block.appendChild(btn);
+
+    if (item.expl) {
+      const explEl = document.createElement("div");
+      explEl.style = "font-size:13px;color:#666;line-height:1.4;white-space:pre-wrap;word-break:break-word;";
+      explEl.textContent = `📝 ${item.expl}`; // ← siempre en gris
+      block.appendChild(explEl);
+    }
+
+    container.appendChild(block);
+    return block;
+  }
+
+  async function showTranslationOverlay(original, bestOrList) {
     const { replaceComposerText, focusComposer } = window.WAT_HELPERS || {};
     const prev = document.getElementById(ID_WRAP); if (prev) prev.remove();
     removeLoadingOverlay();
 
-    const items = parseOptions(translation);
+    const items = parseOptions(bestOrList);
     if (!items.length) return;
 
-    // Título según idioma de opciones
-    const uiLang = guessUiLang(items);
-    const TITLE = uiLang === "es" ? "💡 Sugerencias" : "💡 Suggestions";
+    const uiLang = await getUiLang();
+    const STR = uiLang === "en"
+      ? { title:"💡 Suggestions", more:"Show 2 more", close:"Close" }
+      : { title:"💡 Sugerencias", more:"Mostrar 2 más", close:"Cerrar" };
 
     const wrap = document.createElement("div");
     wrap.id = ID_WRAP;
     wrap.style = [
-      "position:fixed;bottom:100px;right:20px;width:420px;max-height:60vh;overflow:auto;",
+      "position:fixed;bottom:100px;right:20px;width:min(560px,92vw);max-height:70vh;overflow:auto;",
       "background:#fff;color:#111;padding:18px;border-radius:12px;",
       "box-shadow:0 6px 16px rgba(0,0,0,0.25);z-index:99999;",
-      "font-family:sans-serif;font-size:14px;"
+      "font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Inter,sans-serif;font-size:14px;"
     ].join("");
+    wrap.style.visibility = "hidden";
 
-    // Header
     const header = document.createElement("div");
     header.style = "display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;";
-    header.innerHTML = `<strong style="font-size:15px">${TITLE}</strong>`;
+    header.innerHTML = `<strong style="font-size:16px">${STR.title}</strong>`;
     const close = document.createElement("button");
     close.textContent = "✕";
+    close.title = STR.close;
     close.style = "all:unset;cursor:pointer;font-size:16px;color:#555;padding:4px 6px;border-radius:6px;";
     close.addEventListener("click", () => { wrap.remove(); focusComposer?.(); }, { once:true });
     header.appendChild(close);
@@ -112,104 +169,50 @@
     const list = document.createElement("div");
     wrap.appendChild(list);
 
-    // Para navegación con teclas
-    const blocksEls = [];
-
-    items.forEach(({ trans, expl }, i) => {
-      const block = document.createElement("div");
-      block.style = "margin-top:12px;padding:12px;border:1px solid #e0e0e0;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.04);outline:none;";
-      block.tabIndex = 0;
-
-      const btn = document.createElement("button");
-      btn.textContent = trans;                   // sólo la traducción
-      btn.style = [
-        "all:unset;cursor:pointer;font-weight:600;font-size:15px;color:#0056b3;",
-        "display:block;margin-bottom:8px;line-height:1.3;word-break:break-word;"
-      ].join("");
-      // Aceptar por clic
-      btn.addEventListener("click", async (ev) => {
-        ev.preventDefault(); ev.stopPropagation();
-        btn.disabled = true;
-        await replaceComposerText?.(trans);
-        wrap.remove();
-        focusComposer?.();
-      }, { once:true });
-      block.appendChild(btn);
-
-      if (expl) {
-        const explEl = document.createElement("div");
-        explEl.style = "font-size:13px;color:#555;line-height:1.4;white-space:pre-wrap;word-break:break-word;";
-        explEl.textContent = `📝 ${expl}`;
-        block.appendChild(explEl);
-      }
-
-      // efecto de "seleccionado"
-      block.addEventListener("focus", () => block.style.borderColor = "#6ea8fe");
-      block.addEventListener("blur",  () => block.style.borderColor = "#e0e0e0");
-
-      list.appendChild(block);
-      blocksEls.push({ block, btn, trans });
+    renderOption(list, items[0], async (chosen) => {
+      await replaceComposerText?.(chosen);
+      wrap.remove(); focusComposer?.();
     });
 
-    document.body.appendChild(wrap);
-
-    // ---- Navegación con teclado ----
-    let idx = 0;
-    const setActive = (i) => {
-      idx = Math.max(0, Math.min(blocksEls.length - 1, i));
-      blocksEls[idx]?.block.focus();
+    const moreBtn = document.createElement("button");
+    moreBtn.textContent = STR.more;
+    moreBtn.style = "margin-top:10px;padding:8px 10px;border-radius:10px;border:1px solid #ddd;background:#f9f9f9;cursor:pointer";
+    let expanded = false;
+    moreBtn.onclick = async () => {
+      if (expanded) return;
+      expanded = true;
+      try{
+        const moreRaw = await window.fetchTranslationMore?.(original);
+        const moreItems = parseOptions(moreRaw).slice(0,2);
+        moreItems.forEach(it => renderOption(list, it, async (chosen) => {
+          await replaceComposerText?.(chosen);
+          wrap.remove(); focusComposer?.();
+        }));
+      }catch(e){ console.warn("[WAT/ui] more error:", e); }
+      moreBtn.remove();
     };
-    setActive(0);
+    wrap.appendChild(moreBtn);
+
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => { wrap.style.visibility = "visible"; });
 
     const onKey = (e) => {
       if (!wrap.isConnected) { document.removeEventListener("keydown", onKey, { capture:true }); return; }
-
-      if (e.key === "Escape") {
-        e.preventDefault(); e.stopPropagation();
-        wrap.remove(); focusComposer?.(); return;
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault(); e.stopPropagation();
-        setActive(idx + 1); return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault(); e.stopPropagation();
-        setActive(idx - 1); return;
-      }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); wrap.remove(); focusComposer?.(); return; }
       if (e.key === "Enter") {
         e.preventDefault(); e.stopPropagation();
-        const t = blocksEls[idx]?.trans || "";
-        if (t) {
-          replaceComposerText?.(t).then(()=>{ wrap.remove(); focusComposer?.(); });
-        } else {
-          wrap.remove(); focusComposer?.();
-        }
-        return;
-      }
-      // numérico rápido 1/2/3
-      if (/^[1-9]$/.test(e.key)) {
-        const n = Number(e.key) - 1;
-        if (n < blocksEls.length) {
-          e.preventDefault(); e.stopPropagation();
-          const t = blocksEls[n]?.trans || "";
-          if (t) {
-            replaceComposerText?.(t).then(()=>{ wrap.remove(); focusComposer?.(); });
-          } else {
-            wrap.remove(); focusComposer?.();
-          }
-        }
+        const firstBtn = list.querySelector("button");
+        if (firstBtn) firstBtn.click(); else { wrap.remove(); focusComposer?.(); }
       }
     };
     document.addEventListener("keydown", onKey, { capture:true });
 
-    // Limpia el handler cuando se quite el overlay
     const obs = new MutationObserver(() => {
       if (!wrap.isConnected) document.removeEventListener("keydown", onKey, { capture:true });
     });
     obs.observe(document.body, { childList: true });
   }
 
-  // Exponer API que usa el resto del código
   window.showLoadingOverlay = showLoadingOverlay;
   window.removeLoadingOverlay = removeLoadingOverlay;
   window.showTranslationOverlay = showTranslationOverlay;

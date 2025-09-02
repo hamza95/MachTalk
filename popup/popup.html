@@ -1,11 +1,50 @@
 <!doctype html>
 <html>
-  <head>
-    <meta charset="utf-8" />
-    <title></title>
-    <style>
-      html, body { margin: 0; padding: 0; background: transparent; }
-    </style>
-  </head>
-  <body></body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Machtalk • Preferencias</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="bar">
+      <div class="brand">Machtalk</div>
+      <div class="tabs">
+        <button class="tab active" data-tab="me">Mi perfil</button>
+      </div>
+    </header>
+
+    <section id="me" class="pane active">
+      <h3>Tu perfil</h3>
+
+      <label class="lbl">Idioma nativo</label>
+      <select id="native" class="inp">
+        <option value="es">Español</option>
+        <option value="en">English</option>
+      </select>
+
+      <label class="lbl">País (ISO) o “auto”</label>
+      <select id="country" class="inp"></select>
+
+      <label class="lbl">Sobre mí (opcional)</label>
+      <textarea id="about" class="inp" rows="3" placeholder="Breve descripción"></textarea>
+
+      <div class="row end">
+        <button id="save-me" class="btn primary">Guardar</button>
+      </div>
+      <div id="me-status" class="hint"></div>
+
+      <div class="divider"></div>
+      <p class="hint">
+        La configuración del <strong>contacto</strong> aparece la primera vez que traduces en cada chat
+        y luego puedes editarla desde la <strong>tuerca (⚙️)</strong>.
+      </p>
+    </section>
+  </div>
+
+  <!-- Para reusar flag builder -->
+  <script src="../content/profile-store.js"></script>
+  <script src="popup.js"></script>
+</body>
 </html>

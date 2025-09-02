@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "WhatsApp Web Translator",
-  "version": "1.2.2",
-  "description": "Translate and replace the WhatsApp Web composer text reliably, and translate chat history on demand.",
+  "version": "1.2.3",
+  "description": "Translate and replace the WhatsApp Web composer text reliably.",
   "permissions": ["storage", "activeTab", "scripting", "clipboardRead", "clipboardWrite"],
   "host_permissions": ["https://web.whatsapp.com/*", "https://api.openai.com/*"],
   "background": { "service_worker": "background.js" },
@@ -19,16 +19,17 @@
       "js": [
         "content/lang-detector.js",
         "content/helpers.js",
-        "content/translator.js",
-        "content/ui.js",
-
+        
+        "content/profile-store.js",
         "content/translate-one-line.js",
-
+        "content/translator.js",
         "content/translate-history.js",
-
+        
+        "content/ui.js",
         "content/listeners-global.js",
         "content/commands-bridge.js",
         "content/content.js"
+        
       ]
     }
   ],
