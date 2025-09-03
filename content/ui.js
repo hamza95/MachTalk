@@ -1,6 +1,6 @@
 // content/ui.js
-// Overlay de sugerencias: mejor opción + “Mostrar 2 más”.
-// Garantiza que la explicación NUNCA quede dentro del texto clickeable (azul).
+// Overlay de sugerencias con parser robusto de alternativas.
+// Quita por completo líneas como `--- ALT 1 ---` del contenido mostrado.
 
 (() => {
   "use strict";
@@ -35,19 +35,19 @@
     if (el) el.remove();
   }
 
-  // --- Util: separar explicación de cualquier forma “pegada” ---
+  // --- util: separa traducción y explicación (última línea entre paréntesis) ---
   function splitTranslationAndExplanation(raw) {
-    // Normaliza saltos
     const text = String(raw || "").replace(/\r\n/g, "\n").trim();
 
-    // 1) Si la última línea es exactamente "(...)" → explicación
-    let lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    // Limpieza defensiva: por si quedan separadores dentro del bloque
+    const cleaned = text.replace(/^\s*---\s*ALT\s*\d+\s*---\s*$/gmi, "").trim();
+
+    let lines = cleaned.split(/\n+/).map(s => s.trim()).filter(Boolean);
     let expl = "";
     if (lines.length >= 2 && /^\(.*\)$/.test(lines[lines.length - 1])) {
       expl = lines.pop().replace(/^\(|\)$/g, "").trim();
     }
-
-    // 2) Aún así, si quedaron líneas de solo paréntesis en medio, extráelas
+    // Si hay alguna otra línea entre paréntesis, toma la primera como explicación y quítala.
     const kept = [];
     for (const l of lines) {
       if (/^\(.*\)$/.test(l) && !expl) {
@@ -57,54 +57,37 @@
       }
     }
     let main = kept.join("\n").trim();
-
-    // 3) Si el modelo metió “( … )” al FINAL de la misma línea → córtalo
-    //    Evita cortar paréntesis cortos tipo "(?)" en URLs etc.: exigimos 6+ chars dentro.
+    // Si la última línea trae paréntesis pegados, muévelos a expl.
     main = main.replace(/\s*\(([^\n()]{6,})\)\s*$/g, (_m, g1) => {
       if (!expl) expl = String(g1 || "").trim();
-      return ""; // quita del botón
+      return "";
     }).trim();
 
     return { trans: main, expl };
   }
 
-  // --- Detección de opciones verdaderas (1.)/(1)) con explicación debajo ---
-  function looksLikeOptions(text) {
-    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
-    const idxs = [];
-    for (let i = 0; i < lines.length; i++) {
-      if (/^\s*\d+[.)]\s+/.test(lines[i])) idxs.push(i);
-    }
-    if (idxs.length < 2) return false;
-
-    let explPairs = 0;
-    for (const i of idxs) {
-      const next = (lines[i + 1] || "").trim();
-      const next2 = (lines[i + 2] || "").trim();
-      if (/^\(.*\)$/.test(next) || (/^\(.*\)$/.test(next2) && !/^\s*\d+[.)]\s+/.test(next))) {
-        explPairs++;
-      }
-    }
-    return explPairs >= 2;
-  }
-
+  // --- PARSER PRINCIPAL ---
+  // Si existen separadores, extrae cada bloque con una regex por-rango
+  // y limpia cualquier línea `--- ALT n ---` del texto mostrado.
   function parseOptions(raw) {
-    const src = String(raw || "").trim().replace(/\r\n/g, "\n");
+    const src = String(raw || "").replace(/\r\n/g, "\n").trim();
 
-    if (looksLikeOptions(src)) {
-      const parts = src.split(/\n(?=\d+[.)]\s+)/);
-      const items = [];
-      for (let p of parts) {
-        p = p.trim().replace(/^\d+[.)]\s+/, "");
-        const { trans, expl } = splitTranslationAndExplanation(p);
-        if (trans) items.push({ trans, expl });
+    // ¿Hay separadores?
+    const hasAlt = /(?:^|\n)\s*---\s*ALT\s*\d+\s*---\s*(?:\n|$)/i.test(src);
+    if (hasAlt) {
+      const blocks = [];
+      const re = /(?:^|\n)\s*---\s*ALT\s*\d+\s*---\s*\n*([\s\S]*?)(?=\n\s*---\s*ALT\s*\d+\s*---|\s*$)/gi;
+      let m;
+      while ((m = re.exec(src))) {
+        const body = (m[1] || "").trim();
+        if (body) blocks.push(splitTranslationAndExplanation(body));
       }
-      return items.length ? items : [{ trans: src, expl: "" }];
+      return blocks.slice(0, 3).filter(b => b.trans);
     }
 
-    // Caso normal: 1 bloque (mejor opción)
-    const { trans, expl } = splitTranslationAndExplanation(src);
-    return trans ? [{ trans, expl }] : [];
+    // Sin separadores → una sola opción
+    const one = splitTranslationAndExplanation(src);
+    return one.trans ? [one] : [];
   }
 
   function renderOption(container, item, onChoose) {
@@ -113,7 +96,7 @@
     block.tabIndex = 0;
 
     const btn = document.createElement("button");
-    btn.textContent = item.trans; // ← SOLO traducción, sin explicación
+    btn.textContent = item.trans; // solo la traducción → NUNCA mostrará '--- ALT n ---'
     btn.style = [
       "all:unset;cursor:pointer;font-weight:700;font-size:18px;color:#1259d6;",
       "display:block;margin-bottom:8px;line-height:1.35;word-break:break-word;white-space:pre-wrap;"
@@ -124,7 +107,7 @@
     if (item.expl) {
       const explEl = document.createElement("div");
       explEl.style = "font-size:13px;color:#666;line-height:1.4;white-space:pre-wrap;word-break:break-word;";
-      explEl.textContent = `📝 ${item.expl}`; // ← siempre en gris
+      explEl.textContent = `📝 ${item.expl}`;
       block.appendChild(explEl);
     }
 
@@ -142,8 +125,8 @@
 
     const uiLang = await getUiLang();
     const STR = uiLang === "en"
-      ? { title:"💡 Suggestions", more:"Show 2 more", close:"Close" }
-      : { title:"💡 Sugerencias", more:"Mostrar 2 más", close:"Cerrar" };
+      ? { title:"💡 Suggestions", more:"Show 2 more", loading:"Loading…", close:"Close" }
+      : { title:"💡 Sugerencias", more:"Mostrar 2 más", loading:"Cargando…", close:"Cerrar" };
 
     const wrap = document.createElement("div");
     wrap.id = ID_WRAP;
@@ -176,11 +159,18 @@
 
     const moreBtn = document.createElement("button");
     moreBtn.textContent = STR.more;
-    moreBtn.style = "margin-top:10px;padding:8px 10px;border-radius:10px;border:1px solid #ddd;background:#f9f9f9;cursor:pointer";
+    moreBtn.style = "margin-top:10px;padding:8px 10px;border-radius:10px;border:1px solid #ddd;background:#f9f9f9;cursor:pointer;min-width:150px";
     let expanded = false;
+    let busy = false;
+
     moreBtn.onclick = async () => {
-      if (expanded) return;
-      expanded = true;
+      if (expanded || busy) return;
+      busy = true;
+      moreBtn.disabled = true;
+      moreBtn.style.opacity = ".7";
+      moreBtn.style.cursor = "default";
+      moreBtn.textContent = STR.loading + " ⏳";
+
       try{
         const moreRaw = await window.fetchTranslationMore?.(original);
         const moreItems = parseOptions(moreRaw).slice(0,2);
@@ -188,8 +178,16 @@
           await replaceComposerText?.(chosen);
           wrap.remove(); focusComposer?.();
         }));
-      }catch(e){ console.warn("[WAT/ui] more error:", e); }
-      moreBtn.remove();
+        expanded = true;
+        moreBtn.remove();
+      }catch(e){
+        console.warn("[WAT/ui] more error:", e);
+        moreBtn.disabled = false;
+        moreBtn.style.opacity = "1";
+        moreBtn.style.cursor = "pointer";
+        moreBtn.textContent = STR.more + " ↻";
+        busy = false;
+      }
     };
     wrap.appendChild(moreBtn);
 

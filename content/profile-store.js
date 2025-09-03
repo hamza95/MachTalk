@@ -1,4 +1,5 @@
-// Persistencia de perfil de usuario y de contacto por chat (con banderas)
+// Persistencia de perfil de usuario y de contacto por chat (con banderas) + relaciones localizadas
+
 (() => {
     "use strict";
   
@@ -9,25 +10,116 @@
     const stget = (keys) => new Promise(res => chrome.storage.local.get(keys, r => res(r || {})));
     const stset = (obj)  => new Promise(res => chrome.storage.local.set(obj, () => res(true)));
   
-    // flags
+    // banderas
     function flagFromISO(iso) {
       const code = String(iso || "").toUpperCase().trim();
-      if (!/^[A-Z]{2}$/.test(code)) return "🌐";
+      if (!/^[A-Z]{2}$/.test(code)) return "🏳️";
       const A = 127397;
       return String.fromCodePoint(...[...code].map(c => c.charCodeAt(0) + A));
     }
   
     const COUNTRIES = [
-      { code: "US", name: "United States" },{ code: "GB", name: "United Kingdom" },
-      { code: "CA", name: "Canada" },{ code: "AU", name: "Australia" },{ code: "IE", name: "Ireland" },
-      { code: "ES", name: "España" },{ code: "MX", name: "México" },{ code: "AR", name: "Argentina" },
-      { code: "CL", name: "Chile" },{ code: "CO", name: "Colombia" },{ code: "PE", name: "Perú" },
-      { code: "CR", name: "Costa Rica" },{ code: "UY", name: "Uruguay" },{ code: "VE", name: "Venezuela" },
+      { code:"auto", name:"auto" },
+      { code: "US", name: "United States" },
+      { code: "GB", name: "United Kingdom" },
+      { code: "CA", name: "Canada" },
+      { code: "AU", name: "Australia" },
+      { code: "IE", name: "Ireland" },
+      { code: "ES", name: "España" },
+      { code: "MX", name: "México" },
+      { code: "AR", name: "Argentina" },
+      { code: "CL", name: "Chile" },
+      { code: "CO", name: "Colombia" },
+      { code: "PE", name: "Perú" },
+      { code: "CR", name: "Costa Rica" },
+      { code: "UY", name: "Uruguay" },
+      { code: "VE", name: "Venezuela" },
       { code: "BR", name: "Brasil" },
-      { code: "DE", name: "Deutschland" },{ code: "FR", name: "France" },{ code: "IT", name: "Italia" },
-      { code: "PT", name: "Portugal" },{ code: "NL", name: "Netherlands" },{ code: "SE", name: "Sverige" },
-      { code: "NO", name: "Norge" },{ code: "DK", name: "Danmark" }
+      { code: "FR", name: "France" },
+      { code: "IT", name: "Italia" },
+      { code: "DE", name: "Deutschland" },
+      { code: "PT", name: "Portugal" },
+      { code: "NL", name: "Netherlands" },
+      { code: "SE", name: "Sverige" },
+      { code: "NO", name: "Norge" },
+      { code: "DK", name: "Danmark" }
     ];
+  
+    function buildCountrySelect(selected, id) {
+      const sel = document.createElement("select");
+      sel.id = id || "";
+      sel.style = baseInputCss();
+  
+      COUNTRIES.forEach(c => {
+        const o = document.createElement("option");
+        o.value = c.code;
+        o.textContent = c.code === "auto" ? "🌐  auto" : `${flagFromISO(c.code)}  ${c.name}`;
+        if ((selected || "").toUpperCase() === c.code) o.selected = true;
+        sel.appendChild(o);
+      });
+      return sel;
+    }
+  
+    // i18n simple por perfil de usuario
+    async function currentUiLang() {
+      const me = await getUserProfile();
+      const l = (me.lang || me.native_lang || "es").toLowerCase();
+      return l.startsWith("en") ? "en" : "es";
+    }
+    function t(lang, key) {
+      const map = {
+        en: {
+          yourProfile: "Your profile",
+          nativeLang: "Native language",
+          countryIso: "Country (ISO) or “auto”",
+          about: "About me (optional)",
+          contactConfig: "Configure contact",
+          regionIso: "Region (ISO or \"auto\")",
+          relation: "Relationship",
+          notes: "Notes (optional)",
+          cancel: "Cancel",
+          close: "Close",
+          save: "Save",
+          note: "Saving preferences by visible name for this chat."
+        },
+        es: {
+          yourProfile: "Tu perfil",
+          nativeLang: "Idioma nativo",
+          countryIso: "País (ISO) o “auto”",
+          about: "Sobre mí (opcional)",
+          contactConfig: "Configurar contacto",
+          regionIso: "Región (ISO o “auto”)",
+          relation: "Relación",
+          notes: "Notas (opcional)",
+          cancel: "Cancelar",
+          close: "Cerrar",
+          save: "Guardar",
+          note: "Guardaremos esta preferencia asociada al nombre visible del chat."
+        }
+      };
+      return (map[lang] && map[lang][key]) || key;
+    }
+  
+    // Relaciones localizadas y ampliadas
+    function relationOptions(lang="es"){
+      const es = [
+        "Amigo/a","Amigo cercano","Pareja","Esposo/a",
+        "Colega","Jefe/Manager","Cliente","Proveedor",
+        "Familia","Hermano/a","Padre/Madre","Hijo/a",
+        "Conocido/a","Vecino/a","Profesor/a","Estudiante",
+        "Entrenador/a","Compañero/a de equipo","Compañero/a de cuarto",
+        "Arrendador/a","Inquilino/a","Agente de soporte","Otro"
+      ];
+      const en = [
+        "Friend","Close friend","Partner","Spouse",
+        "Colleague","Manager","Client","Vendor",
+        "Family","Sibling","Parent","Child",
+        "Acquaintance","Neighbor","Teacher","Student",
+        "Coach","Teammate","Roommate",
+        "Landlord","Tenant","Support agent","Other"
+      ];
+      return lang==="en" ? en : es;
+    }
   
     function baseInputCss() {
       return [
@@ -49,41 +141,7 @@
       ].join(";");
     }
   
-    function buildCountrySelect(selected, id) {
-      const sel = document.createElement("select");
-      sel.id = id || "";
-      sel.style = baseInputCss();
-      const optAuto = document.createElement("option");
-      optAuto.value = "auto";
-      optAuto.textContent = "🌐  auto";
-      sel.appendChild(optAuto);
-      COUNTRIES.forEach(c => {
-        const o = document.createElement("option");
-        o.value = c.code;
-        o.textContent = `${flagFromISO(c.code)}  ${c.name}`;
-        if ((selected || "").toUpperCase() === c.code) o.selected = true;
-        sel.appendChild(o);
-      });
-      return sel;
-    }
-  
-    // idiomas con banderas típicas
-    function buildLangSelect(selected) {
-      const sel = document.createElement("select");
-      sel.style = baseInputCss();
-      const opts = [
-        { v:"es", label:`${flagFromISO("ES")}  Español` },
-        { v:"en", label:`${flagFromISO("US")}  English` }
-      ];
-      for (const o of opts) {
-        const op = document.createElement("option");
-        op.value = o.v; op.textContent = o.label;
-        if ((selected||"es") === o.v) op.selected = true;
-        sel.appendChild(op);
-      }
-      return sel;
-    }
-  
+    // chat key
     function getActiveChatKey() {
       const hdr = document.querySelector('header') || document;
       const title = (hdr.querySelector('[data-testid="conversation-info-header"]') ||
@@ -91,13 +149,16 @@
                      hdr.querySelector('header [dir="auto"]') ||
                      hdr.querySelector('[role="heading"]'));
       const t = (title && title.textContent || "").trim();
-      return t ? `wa_chat::${t}` : "wa_chat::unknown";
+      if (t) return `wa_chat::${t}`;
+      return "wa_chat::unknown";
     }
   
-    // user profile
+    // Perfil usuario
     async function getUserProfile() {
       const r = await stget([LKEY]);
-      return r[LKEY] || { native_lang: "es", country: "auto", about: "" };
+      const d = r[LKEY] || { lang: "es", country: "auto", about:"", native_lang:"es" };
+      if (!d.native_lang && d.lang) d.native_lang = d.lang;
+      return d;
     }
     async function upsertUserProfile(patch) {
       const cur = await getUserProfile();
@@ -106,84 +167,19 @@
       return nxt;
     }
   
-    // contacts
-    async function getContactProfiles() {
-      const r = await stget([CKEY]); return r[CKEY] || {};
-    }
-    async function getForChatKey(chatKey) {
-      const all = await getContactProfiles();
-      return all[chatKey] || null;
-    }
-    async function setForChatKey(chatKey, data) {
-      const all = await getContactProfiles();
-      all[chatKey] = data;
-      await stset({ [CKEY]: all });
-      return true;
-    }
+    // Perfil por chat
+    async function getContactProfiles() { const r = await stget([CKEY]); return r[CKEY] || {}; }
+    async function getForChatKey(chatKey) { const all = await getContactProfiles(); return all[chatKey] || null; }
+    async function setForChatKey(chatKey, data) { const all = await getContactProfiles(); all[chatKey] = data; await stset({ [CKEY]: all }); return true; }
   
-    // popup "Mi perfil"
-    function openUserProfileModal() {
-      const prev = document.getElementById("wat_profile_modal"); if (prev) prev.remove();
+    // Modal usuario (no lo tocamos aquí, lo usa popup)
+    function openUserProfileModal() { /* mantenemos el popup para esto */ }
   
-      const wrap = document.createElement("div");
-      wrap.id = "wat_profile_modal";
-      wrap.style = "position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:999999;display:flex;align-items:center;justify-content:center";
-      const card = document.createElement("div");
-      card.style = "width:min(560px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:18px 18px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28)";
-      wrap.appendChild(card);
-  
-      const h2 = document.createElement("div");
-      h2.style = "font-weight:700;font-size:20px;margin:6px 0 12px";
-      h2.textContent = "Tu perfil";
-      card.appendChild(h2);
-  
-      const cont = document.createElement("div");
-      card.appendChild(cont);
-  
-      (async () => {
-        const me = await getUserProfile();
-  
-        const lbl1 = document.createElement("label"); lbl1.style = labelCss(); lbl1.textContent = "Idioma nativo";
-        const selLang = buildLangSelect(me.native_lang || "es");
-  
-        const lbl2 = document.createElement("label"); lbl2.style = labelCss(); lbl2.textContent = 'País (ISO) o “auto”';
-        const selCountry = buildCountrySelect(me.country || "auto", "wat_user_country");
-  
-        const lbl3 = document.createElement("label"); lbl3.style = labelCss(); lbl3.textContent = "Sobre mí (opcional)";
-        const ta = document.createElement("textarea"); ta.style = baseTextCss(); ta.placeholder = "Breve descripción";
-        ta.value = me.about || "";
-  
-        cont.append(lbl1, selLang, lbl2, selCountry, lbl3, ta);
-  
-        const row = document.createElement("div");
-        row.style = "display:flex;gap:12px;justify-content:flex-end;margin-top:14px";
-        const cancel = document.createElement("button"); cancel.style = buttonCss(false); cancel.textContent = "Cerrar";
-        const save   = document.createElement("button"); save.style   = buttonCss(true);  save.textContent = "Guardar";
-        row.append(cancel, save); card.appendChild(row);
-  
-        cancel.onclick = () => wrap.remove();
-        save.onclick = async () => {
-          try {
-            await upsertUserProfile({ native_lang: selLang.value, country: selCountry.value, about: ta.value.trim() });
-            wrap.remove();
-          } catch (e) { alert("Error al guardar perfil: " + e); }
-        };
-      })();
-  
-      document.body.appendChild(wrap);
-    }
-  
-    // contacto actual (tuerca)
-    async function ensureForActiveChat({ forceIfMissing } = {}) {
-      const key = getActiveChatKey();
-      const existing = await getForChatKey(key);
-      if (existing || !forceIfMissing) return existing || null;
-      return await openEditorForActiveChat({ required: true });
-    }
-  
+    // Modal contacto (localizado + más relaciones)
     async function openEditorForActiveChat({ required = false } = {}) {
       const key = getActiveChatKey();
-      const cur = await getForChatKey(key) || { lang:"en", country:"US", relation:"Friend", notes:"" };
+      const cur = await getForChatKey(key) || { lang:"en", country:"auto", relation:"Friend", notes:"" };
+      const lang = await currentUiLang();
   
       const prev = document.getElementById("wat_contact_modal"); if (prev) prev.remove();
       const wrap = document.createElement("div");
@@ -195,37 +191,57 @@
   
       const h2 = document.createElement("div");
       h2.style = "font-weight:700;font-size:20px;margin:6px 0 12px";
-      h2.textContent = "Configurar contacto";
+      h2.textContent = t(lang, "contactConfig");
       card.appendChild(h2);
+  
+      const note = document.createElement("div");
+      note.style = "font-size:13px;color:#666;margin:-6px 0 10px";
+      note.textContent = t(lang, "note");
+      card.appendChild(note);
   
       const cont = document.createElement("div"); card.appendChild(cont);
   
-      const lbl1 = document.createElement("label"); lbl1.style = labelCss(); lbl1.textContent = "Idioma del contacto";
-      const selLang = buildLangSelect(cur.lang || "en");
+      // idioma
+      const lbl1 = document.createElement("label"); lbl1.style = labelCss(); lbl1.textContent = lang==="en" ? "Contact language" : "Idioma del contacto";
+      const selLang = document.createElement("select"); selLang.style = baseInputCss();
+      selLang.innerHTML = `<option value="en">English</option><option value="es">Español</option>`;
+      selLang.value = cur.lang || "en";
+      cont.append(lbl1, selLang);
   
-      const lbl2 = document.createElement("label"); lbl2.style = labelCss(); lbl2.textContent = 'Región (ISO o "auto")';
-      const selCountry = buildCountrySelect(cur.country || "US", "wat_contact_country");
+      // país/banderas
+      const lbl2 = document.createElement("label"); lbl2.style = labelCss(); lbl2.textContent = t(lang, "regionIso");
+      const selCountry = buildCountrySelect(cur.country || "auto", "wat_contact_country");
+      cont.append(lbl2, selCountry);
   
-      const lbl3 = document.createElement("label"); lbl3.style = labelCss(); lbl3.textContent = "Relación";
+      // relación (localizada + opciones extra)
+      const lbl3 = document.createElement("label"); lbl3.style = labelCss(); lbl3.textContent = t(lang, "relation");
       const selRel = document.createElement("select"); selRel.style = baseInputCss();
-      selRel.innerHTML = `
-        <option>Friend</option><option>Sibling</option><option>Partner</option>
-        <option>Colleague</option><option>Family</option><option>Acquaintance</option>`;
-      selRel.value = cur.relation || "Friend";
+      const options = relationOptions(lang);
+      options.forEach(name => {
+        const o = document.createElement("option");
+        o.textContent = name;
+        o.value = name; // guardamos literal localizado
+        selRel.appendChild(o);
+      });
+      // Si el valor guardado no está (cambiaste idioma), cae en “Friend/Amigo”
+      const match = options.find(x => x.toLowerCase() === (cur.relation || "Friend").toLowerCase());
+      selRel.value = match || options[0];
+      cont.append(lbl3, selRel);
   
-      const lbl4 = document.createElement("label"); lbl4.style = labelCss(); lbl4.textContent = "Notas (opcional)";
-      const ta = document.createElement("textarea"); ta.style = baseTextCss(); ta.placeholder = "Ej: trato informal, modismos CR, etc.";
+      // notas
+      const lbl4 = document.createElement("label"); lbl4.style = labelCss(); lbl4.textContent = t(lang, "notes");
+      const ta = document.createElement("textarea"); ta.style = baseTextCss(); ta.placeholder = lang==="en" ? "e.g., informal tone, US slang" : "Ej: trato informal, modismos CR, etc.";
       ta.value = cur.notes || "";
+      cont.append(lbl4, ta);
   
-      cont.append(lbl1, selLang, lbl2, selCountry, lbl3, selRel, lbl4, ta);
-  
+      // acciones
       const row = document.createElement("div");
       row.style = "display:flex;gap:12px;justify-content:flex-end;margin-top:14px";
-      const cancel = document.createElement("button"); cancel.style = buttonCss(false); cancel.textContent = required ? "Cancelar" : "Cerrar";
-      const save   = document.createElement("button"); save.style   = buttonCss(true);  save.textContent = "Guardar";
+      const cancel = document.createElement("button"); cancel.style = buttonCss(false); cancel.textContent = required ? t(lang,"cancel") : t(lang,"close");
+      const save   = document.createElement("button"); save.style   = buttonCss(true);  save.textContent = t(lang, "save");
       row.append(cancel, save); card.appendChild(row);
   
-      cancel.onclick = () => { wrap.remove(); };
+      cancel.onclick = () => wrap.remove();
       save.onclick = async () => {
         const data = {
           lang: selLang.value,
@@ -242,8 +258,20 @@
       return new Promise(resolve => { save.addEventListener("click", () => resolve(true), { once:true }); });
     }
   
+    async function ensureForActiveChat({ forceIfMissing } = {}) {
+      const key = getActiveChatKey();
+      const existing = await getForChatKey(key);
+      if (existing || !forceIfMissing) return existing || null;
+      return await openEditorForActiveChat({ required: true });
+    }
+  
     // expose
-    window.WAT_PROFILE = { getUserProfile, upsertUserProfile, openUserProfileModal };
+    window.WAT_PROFILE = {
+      getUserProfile,
+      upsertUserProfile,
+      openUserProfileModal
+    };
+  
     window.WAT_CONTACT = {
       ensureForActiveChat,
       openEditorForActiveChat,
