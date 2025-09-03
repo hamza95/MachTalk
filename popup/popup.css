@@ -2,7 +2,7 @@
 
 html, body { width: var(--popup-w); min-width: var(--popup-w); }
 * { box-sizing: border-box; }
-body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:#111; }
+body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; color:#111; }
 .wrap { width: var(--popup-w); }
 
 .bar {
@@ -32,4 +32,30 @@ body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-s
 .btn { padding:10px 12px; border-radius:10px; cursor:pointer; border:1px solid #ddd; background:#fff; }
 .btn.primary { background:#0a84ff; color:#fff; border:none; font-weight:600; }
 .hint { font-size:12px; color:#666; margin-top:8px; }
-.divider { height:1px; background:#eee; margin:16px 0; }
+.divider { height:1px; opacity:.7; background:linear-gradient(90deg,#eee,#f6f6f6,#eee); margin:16px 0; }
+
+/* Toast lindo para “Guardado” */
+.toast {
+  position: fixed;
+  inset:auto 16px 16px auto;
+  padding:12px 14px;
+  background:#10b981; /* verde */
+  color:#fff;
+  border-radius:12px;
+  box-shadow:0 8px 22px rgba(0,0,0,.18);
+  font-weight:600;
+  display:flex; align-items:center; gap:10px;
+  z-index: 999999;
+  animation: slideIn .25s ease-out;
+}
+.toast .icon {
+  width:18px; height:18px;
+  border-radius:50%;
+  background:rgba(255,255,255,.22);
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px;
+}
+@keyframes slideIn {
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: translateY(0);  opacity: 1; }
+}

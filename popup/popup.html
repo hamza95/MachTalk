@@ -18,14 +18,14 @@
     <section id="me" class="pane active">
       <h3>Tu perfil</h3>
 
-      <label class="lbl">Idioma nativo</label>
+      <label class="lbl" for="native">Idioma nativo</label>
       <select id="native" class="inp">
         <option value="es">Español</option>
         <option value="en">English</option>
       </select>
 
-      <label class="lbl">País (ISO) o “auto”</label>
-      <select id="country" class="inp"></select>
+      <label class="lbl">País (elige una bandera o “auto”)</label>
+      <div id="country-wrap"></div>
 
       <label class="lbl">Sobre mí (opcional)</label>
       <textarea id="about" class="inp" rows="3" placeholder="Breve descripción"></textarea>
@@ -36,14 +36,15 @@
       <div id="me-status" class="hint"></div>
 
       <div class="divider"></div>
-      <p class="hint">
-        La configuración del <strong>contacto</strong> aparece la primera vez que traduces en cada chat
-        y luego puedes editarla desde la <strong>tuerca (⚙️)</strong>.
+      <!-- Un solo texto de ayuda, el JS lo reemplaza pero NO crea un segundo -->
+      <p class="hint" id="help-hint">
+        La configuración del <strong>contacto</strong> aparece como un modal
+        la primera vez que traduces en cada chat, y luego puedes editarla
+        desde la <strong>tuerca (⚙️)</strong>.
       </p>
     </section>
   </div>
 
-  <!-- Para reusar flag builder -->
   <script src="../content/profile-store.js"></script>
   <script src="popup.js"></script>
 </body>
