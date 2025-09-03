@@ -1,26 +1,60 @@
+// content/commands-bridge.js
 (function () {
-    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-      if (!msg || msg.type !== "TRANSLATE_CURRENT_MESSAGE") return;
-      (async () => {
+  "use strict";
+
+  function userFriendlyError(e) {
+    const msg = (e && (e.message || e.toString())) || "Unknown error";
+    if (/NO_API_KEY/.test(msg)) {
+      return "⚠️ Falta la API Key. Ponla en translator.js (HARDCODED_API_KEY) o en el popup.";
+    }
+    if (/HTTP_401/i.test(msg)) return "⚠️ API Key inválida (401). Revisa la clave.";
+    if (/HTTP_403/i.test(msg)) return "⚠️ Acceso denegado (403). Revisa permisos/billing del modelo.";
+    if (/timeout/i.test(msg))  return "⏳ La solicitud tardó demasiado. Inténtalo de nuevo.";
+    return "⚠️ Error al traducir: " + msg;
+  }
+
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || msg.type !== "TRANSLATE_CURRENT_MESSAGE") return;
+
+    (async () => {
+      try {
+        // Onboarding por chat si falta ANTES de traducir el composer
+        await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing: true });
+
+        const { findComposer, getComposerText } = window.WAT_HELPERS || {};
+        const ce = findComposer && findComposer();
+        if (!ce) { alert("⚠️ No se encontró el input de WhatsApp."); return sendResponse?.({ ok: false }); }
+
+        const text = getComposerText ? getComposerText(ce).trim() : (ce.innerText || "").trim();
+        if (!text) { alert("⚠️ No message to translate."); return sendResponse?.({ ok: false }); }
+
+        showLoadingOverlay();
+        let tr;
         try {
-          const { findComposer, getComposerText } = window.WAT_HELPERS || {};
-          const ce = findComposer && findComposer();
-          if (!ce) { alert("⚠️ No se encontró el input de WhatsApp."); return sendResponse?.({ ok:false }); }
-          const text = getComposerText ? getComposerText(ce).trim() : (ce.innerText || "").trim();
-          if (!text) { alert("⚠️ No message to translate."); return sendResponse?.({ ok:false }); }
-  
-          showLoadingOverlay();
-          const tr = await fetchTranslation(text); // autodirección en translator.js
-          removeLoadingOverlay();
-          showTranslationOverlay(text, tr);
-          sendResponse?.({ ok: true });
+          tr = await fetchTranslation(text); // autodirección + perfil por chat
         } catch (e) {
-          console.error("[cmd] error:", e);
           removeLoadingOverlay();
-          sendResponse?.({ ok:false });
+          alert(userFriendlyError(e));
+          console.error("[cmd] translate error:", e);
+          return sendResponse?.({ ok: false });
         }
-      })();
-      return true;
-    });
-  })();
-  
+        removeLoadingOverlay();
+
+        if (!tr || !String(tr).trim()) {
+          alert("⚠️ No se obtuvo una traducción.");
+          return sendResponse?.({ ok:false });
+        }
+
+        showTranslationOverlay(text, tr);
+        sendResponse?.({ ok: true });
+      } catch (e) {
+        console.error("[cmd] error:", e);
+        removeLoadingOverlay();
+        alert(userFriendlyError(e));
+        sendResponse?.({ ok: false });
+      }
+    })();
+
+    return true;
+  });
+})();

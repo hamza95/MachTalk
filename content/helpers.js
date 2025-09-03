@@ -1,69 +1,24 @@
 // =======================
-// helpers.js — EN/ES robusto + select-all + paste real (no duplicaciones)
+// helpers.js — reemplazo atómico anti-doble + multilínea estable (menos parpadeo)
 // =======================
 const DEBUG = true;
 const TAG = "[WAT/helpers]";
-let WRITING = false; // 🔒 evita doble inserción
+let WRITING = false;
 
 const log  = (...a) => DEBUG && console.log(TAG, ...a);
 const warn = (...a) => DEBUG && console.warn(TAG, ...a);
 
-// ---------- Utils básicos ----------
+// ---------- Utils ----------
 function removeOverlay(){ const o=document.getElementById("translator-overlay"); if(o) o.remove(); }
-const norm = s => (s || "").replace(/\u200B|\u00A0/g, " ");
+const normSpaces = s => (s || "").replace(/\u200B|\u00A0/g, " ");
+const stripTrailing = s => String(s).replace(/\s+$/,"");
+const sameText = (a,b) => stripTrailing(normSpaces(a)) === stripTrailing(normSpaces(b));
 
-// ---------- Detección EN/ES robusta ----------
+// ---------- Detección mínima (expuesta por compatibilidad) ----------
 const ES_CHARS = /[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
-
-// Señales FUERTES (poco ambiguas)
-const ES_STRONG = /\b(hola|gracias|por\s+favor|disculpa|perd[oó]n|buenos|buenas|estoy|est[aá]s|est[aá]|soy|eres|quiero|puedo|tengo|usted|ustedes|vos|vosotros)\b/i;
-
-// Frases cortas muy comunes en ES (sin tildes)
-const ES_COMMON_SHORT = /\b(no\s+pasa\s+nada|no\s+hay\s+problema(s)?|de\s+nada|qué\s+tal|que\s+tal|como\s+estas|como\s+esta|buen\s+d[ií]a|buenas\s+tardes|buenas\s+noches)\b/i;
-
-// Léxico español poco ambiguo (amplía con jerga regional)
-const ES_LEX = /\b(mucho|mucha|muchos|muchas|pasa|nada|problema|sucede|vale|listo|oye|anda|pues|faena|chamba|curro|laburo|pega|brete|jale)\b/i;
-
-// Stopwords españolas ≥3 letras
-const ES_LONG = /\b(porque|tamb[ií]en|entonces|cuando|donde|ahora|siempre|nunca|sobre|despu[eé]s|antes|tod[oau]s?)\b/i;
-
-// Stopwords inglés ≥3 letras + contracciones
-const EN_STOP  = /\b(the|and|for|you|your|with|have|has|should|would|could|really|maybe|hello|thanks|please|because|going|gonna|wanna|need|want|will|been|were|just|from|into|about|around|between|before|after|always|never|today|tomorrow)\b/i;
-const EN_CONTR = /\b(i'm|you're|he's|she's|it's|we're|they're|i've|you've|we've|they've|can't|won't|don't|doesn't|isn't|aren't|didn't|hasn't|haven't)\b/i;
-
-function tokenCount(s){ return (String(s).trim().match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+/g) || []).length; }
-function asciiOnly(s){ return /^[\x00-\x7F]+$/.test(String(s)); }
-
-function isProbablySpanish(s) {
-  const t = String(s || "");
-  if (ES_CHARS.test(t)) return true;
-  if (ES_STRONG.test(t)) return true;
-  if (ES_COMMON_SHORT.test(t)) return true;
-  if (tokenCount(t) >= 2 && (ES_LEX.test(t) || ES_LONG.test(t))) return true; // ✅ jerga + “mucha/mucho…”
-  return false;
-}
-function isProbablyEnglish(s) {
-  const t = String(s || "");
-  let score = 0;
-  if (EN_STOP.test(t)) score += 2;
-  if (EN_CONTR.test(t)) score += 1;
-  if (!ES_CHARS.test(t) && /[A-Za-z]/.test(t)) score += 1;
-  if (asciiOnly(t) && tokenCount(t) >= 2 && !isProbablySpanish(t)) return true;
-  return score >= 2;
-}
-function detectLanguage(s) {
-  try {
-    if (window.WAT_LD && typeof window.WAT_LD.detect === "function") {
-      const r = window.WAT_LD.detect(s || "");
-      // 🧠 Estrategia de desempate usando contexto guardado por chat (opcional)
-      // TODO: si quieres, guarda el último idioma por chat en chrome.storage y úsalo si r.conf < 0.65
-      return r.lang; // "es" | "en"
-    }
-  } catch {}
-  // fallback a la heurística previa si algo falla
-  return isProbablySpanish(s) ? "es" : "en";
-}
-
+function isProbablySpanish(s){ return ES_CHARS.test(String(s||"")); }
+function isProbablyEnglish(s){ return !ES_CHARS.test(String(s||"")); }
+function detectLanguage(s){ return isProbablySpanish(s) ? "es" : "en"; }
 
 // ---------- localizar el composer ----------
 function getAllVisibleContentEditables() {
@@ -71,14 +26,14 @@ function getAllVisibleContentEditables() {
     .filter(el => el.offsetParent !== null);
 }
 function findComposer() {
-  const ae = document.activeElement;
-  if (ae) {
-    const c = ae.closest?.('div[contenteditable="true"]');
-    if (c && c.isConnected && c.offsetParent !== null) return c;
-  }
   let el = document.querySelector('[data-testid="conversation-compose-box-input"] div[contenteditable="true"]');
+  if (!el) el = document.querySelector('footer [role="textbox"][contenteditable="true"]');
   if (!el) el = document.querySelector('footer div[contenteditable="true"][data-tab]');
-  if (!el) el = Array.from(document.querySelectorAll('div[contenteditable="true"][aria-placeholder]')).find(n=>n.offsetParent!==null);
+  if (!el) {
+    const ae = document.activeElement;
+    const c = ae?.closest?.('div[contenteditable="true"]');
+    if (c && c.offsetParent !== null) el = c;
+  }
   if (!el) {
     const all = getAllVisibleContentEditables();
     if (all.length) {
@@ -88,21 +43,12 @@ function findComposer() {
   }
   return (el && el.offsetParent !== null) ? el : null;
 }
-function getComposerText(el){ return norm(el?.innerText || el?.textContent || ""); }
-
-// ---------- selección/caret ----------
-function selectAll(el) {
-  try { document.execCommand("selectAll", false, null); } catch {}
-  const sel = window.getSelection(); const r = document.createRange();
-  try{
-    if (el.firstChild) r.setStartBefore(el.firstChild); else r.setStart(el,0);
-    if (el.lastChild)  r.setEndAfter(el.lastChild);    else r.setEnd(el,0);
-  }catch{ r.selectNodeContents(el); }
-  sel.removeAllRanges(); sel.addRange(r);
+function getComposerText(el){
+  return stripTrailing(normSpaces(el?.innerText || el?.textContent || ""));
 }
-function setCaretToEnd(el){ try{ const s=window.getSelection(), r=document.createRange(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r);}catch{} }
+function focusComposer(){ try{ const el=findComposer(); el?.focus(); }catch{} }
 
-// ---------- eventos que Lexical entiende ----------
+// ---------- eventos ----------
 function beforeinput(el, type, data="") {
   try { el.dispatchEvent(new InputEvent("beforeinput", { inputType:type, data, bubbles:true, cancelable:true, composed:true })); } catch {}
 }
@@ -111,9 +57,25 @@ function input(el, data="") {
 }
 function endComposition(el){ try{ el.dispatchEvent(new Event("compositionend", { bubbles:true })); }catch{} }
 
-// ---------- paste real ----------
-async function saveClipboard() { try { return await navigator.clipboard.readText(); } catch { return null; } }
-async function writeClipboard(text) { try { await navigator.clipboard.writeText(String(text)); } catch {} }
+// ---------- helpers internos ----------
+function clearComposerHard(el) {
+  try {
+    const sel = window.getSelection();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    sel.removeAllRanges(); sel.addRange(r);
+    // Borrado por eventos primero
+    beforeinput(el, "deleteByCut", "");
+    beforeinput(el, "deleteContentBackward", "");
+    r.deleteContents();
+    sel.removeAllRanges();
+  } catch {}
+  // fallback
+  while (el.firstChild) el.removeChild(el.firstChild);
+  el.innerHTML = "";
+  input(el, "");
+}
+
 function simulatePaste(el, text) {
   try {
     const dt = new DataTransfer();
@@ -125,7 +87,18 @@ function simulatePaste(el, text) {
   input(el, String(text));
 }
 
-// ---------- reemplazo exacto (atómico) ----------
+function insertLinesDom(el, text) {
+  const frag = document.createDocumentFragment();
+  const parts = String(text).replace(/\r\n/g,"\n").split("\n");
+  for (let i=0;i<parts.length;i++){
+    if (parts[i].length) frag.appendChild(document.createTextNode(parts[i]));
+    frag.appendChild(document.createElement("br"));
+  }
+  el.appendChild(frag);
+  input(el, text);
+}
+
+// ---------- reemplazo exacto (anti-doble y multilínea) ----------
 async function replaceComposerText(message) {
   if (WRITING) { warn("locked; skipping"); return false; }
   WRITING = true;
@@ -133,56 +106,63 @@ async function replaceComposerText(message) {
     const el = findComposer();
     if (!el) { warn("composer not found"); return false; }
 
-    const want = String(message);  // NO trim
+    const wantRaw = String(message);
+    const goal = stripTrailing(normSpaces(wantRaw));
+
     el.focus();
     endComposition(el);
 
-    const prevClip = await saveClipboard();
-    await writeClipboard(want);
+    // Hacemos TODO dentro de un solo frame para reducir “parpadeo”
+    await new Promise(r=>requestAnimationFrame(r));
+    clearComposerHard(el);
 
-    selectAll(el);
-    let pasted = false;
-    try { pasted = document.execCommand("paste"); } catch { pasted = false; }
-    if (!pasted) simulatePaste(el, want);
-
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-    let now = getComposerText(el);
-
-    if (now !== want) {
-      beforeinput(el, "deleteByCut", ""); beforeinput(el, "deleteContentBackward", ""); input(el, "");
-      selectAll(el);
-      try { pasted = document.execCommand("paste"); } catch { pasted = false; }
-      if (!pasted) simulatePaste(el, want);
+    // Intento 1: insertText
+    let ok = false;
+    try {
+      const inserted = document.execCommand("insertText", false, wantRaw);
       await new Promise(r=>requestAnimationFrame(r));
-      now = getComposerText(el);
+      ok = inserted && sameText(getComposerText(el), goal);
+    } catch {}
+
+    // Intento 2: paste simulado
+    if (!ok) {
+      clearComposerHard(el);
+      simulatePaste(el, wantRaw);
+      await new Promise(r=>requestAnimationFrame(r));
+      ok = sameText(getComposerText(el), goal);
     }
 
-    if (now !== want) {
-      while (el.firstChild) el.removeChild(el.firstChild);
-      el.textContent = want;
-      input(el, want);
+    // Intento 3: DOM <br> por línea
+    if (!ok) {
+      clearComposerHard(el);
+      insertLinesDom(el, wantRaw);
       await new Promise(r=>requestAnimationFrame(r));
+      ok = sameText(getComposerText(el), goal);
     }
 
-    setCaretToEnd(el);
-    if (prevClip !== null) setTimeout(()=>navigator.clipboard.writeText(prevClip).catch(()=>{}), 120);
+    // Cursor al final
+    try{
+      const s=window.getSelection(), r=document.createRange();
+      r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r);
+    }catch{}
 
-    return getComposerText(el) === want;
+    if (!ok) warn("final mismatch; slight spacing may differ");
+    return ok;
   } catch (e) {
     console.warn(TAG, "replaceComposerText error:", e);
     return false;
   } finally {
-    WRITING = false; // 🔓
+    WRITING = false;
   }
 }
 
-// Exponer helpers globales
+// Exponer helpers
 window.WAT_HELPERS = {
   removeOverlay,
   findComposer,
   getComposerText,
   replaceComposerText,
-  // Detección
+  focusComposer,
   isProbablyEnglish,
   isProbablySpanish,
   detectLanguage

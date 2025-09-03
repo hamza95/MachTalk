@@ -1,16 +1,20 @@
-// =======================
-// ui.js — Overlay con parser robusto
-// - Enter: reemplaza en el composer y mantiene foco (2º Enter envía)
-// - ↑/↓ para moverse entre opciones; clic también acepta
-// - Título auto ES/EN según contenido
-// - Sin barra de shortcuts
-// =======================
+// content/ui.js
+// Overlay de sugerencias con parser robusto de alternativas.
+// Quita por completo líneas como `--- ALT 1 ---` del contenido mostrado.
 
 (() => {
   "use strict";
 
   const ID_WRAP = "translator-overlay";
   const ID_LOADING = "loading-overlay";
+
+  async function getUiLang() {
+    try {
+      const u = await window.WAT_PROFILE?.getUserProfile?.();
+      const lang = (u?.lang || u?.native_lang || "es").toLowerCase();
+      return lang.startsWith("en") ? "en" : "es";
+    } catch { return "es"; }
+  }
 
   function showLoadingOverlay() {
     removeLoadingOverlay();
@@ -31,79 +35,115 @@
     if (el) el.remove();
   }
 
-  // ---------- Parser robusto ----------
-  function parseOptions(raw) {
-    const blocks = String(raw || "")
-      .trim()
-      .split(/\n(?=\d+\.\s)/); // separa por opciones numeradas
+  // --- util: separa traducción y explicación (última línea entre paréntesis) ---
+  function splitTranslationAndExplanation(raw) {
+    const text = String(raw || "").replace(/\r\n/g, "\n").trim();
 
-    const out = [];
-    for (const blk of blocks) {
-      let s = blk.trim();
+    // Limpieza defensiva: por si quedan separadores dentro del bloque
+    const cleaned = text.replace(/^\s*---\s*ALT\s*\d+\s*---\s*$/gmi, "").trim();
 
-      // Elimina numeración "1. "
-      s = s.replace(/^\s*\d+\.\s*/, "");
-
-      // Divide en líneas (por si la explicación viene en la siguiente línea)
-      const lines = s.split(/\n+/).map(x => x.trim()).filter(Boolean);
-
-      // 1) Candidato de traducción = primera línea
-      let trans = lines.shift() || "";
-      let expl = "";
-
-      // 2) Si la siguiente línea es "(...)" → explicación
-      if (lines.length && /^\(.*\)$/.test(lines[0])) {
-        expl = lines.shift();
-      } else {
-        // 3) Explicación al final de la misma línea
-        const m = trans.match(/^(.*?)(?:\s*\(([^()]{6,})\))\s*$/);
-        if (m) {
-          trans = m[1].trim();
-          expl = `(${m[2].trim()})`;
-        }
-      }
-      expl = expl.replace(/^\(|\)$/g, "").trim();
-      if (trans) out.push({ trans, expl });
+    let lines = cleaned.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    let expl = "";
+    if (lines.length >= 2 && /^\(.*\)$/.test(lines[lines.length - 1])) {
+      expl = lines.pop().replace(/^\(|\)$/g, "").trim();
     }
-    return out;
+    // Si hay alguna otra línea entre paréntesis, toma la primera como explicación y quítala.
+    const kept = [];
+    for (const l of lines) {
+      if (/^\(.*\)$/.test(l) && !expl) {
+        expl = l.replace(/^\(|\)$/g, "").trim();
+      } else {
+        kept.push(l);
+      }
+    }
+    let main = kept.join("\n").trim();
+    // Si la última línea trae paréntesis pegados, muévelos a expl.
+    main = main.replace(/\s*\(([^\n()]{6,})\)\s*$/g, (_m, g1) => {
+      if (!expl) expl = String(g1 || "").trim();
+      return "";
+    }).trim();
+
+    return { trans: main, expl };
   }
 
-  // Detección simple para el título del overlay
-  const ES_CHARS = /[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
-  const ES_STOP = /\b(que|de|la|el|y|a|en|no|es|si|lo|me|te|se|mi|tu|ya|pero|porque|para|con|por|esto|eso|esta|hola|gracias)\b/i;
-  function guessUiLang(options) {
-    const text = options.map(o => o.trans).join(" ");
-    return (ES_CHARS.test(text) || ES_STOP.test(text)) ? "es" : "en";
+  // --- PARSER PRINCIPAL ---
+  // Si existen separadores, extrae cada bloque con una regex por-rango
+  // y limpia cualquier línea `--- ALT n ---` del texto mostrado.
+  function parseOptions(raw) {
+    const src = String(raw || "").replace(/\r\n/g, "\n").trim();
+
+    // ¿Hay separadores?
+    const hasAlt = /(?:^|\n)\s*---\s*ALT\s*\d+\s*---\s*(?:\n|$)/i.test(src);
+    if (hasAlt) {
+      const blocks = [];
+      const re = /(?:^|\n)\s*---\s*ALT\s*\d+\s*---\s*\n*([\s\S]*?)(?=\n\s*---\s*ALT\s*\d+\s*---|\s*$)/gi;
+      let m;
+      while ((m = re.exec(src))) {
+        const body = (m[1] || "").trim();
+        if (body) blocks.push(splitTranslationAndExplanation(body));
+      }
+      return blocks.slice(0, 3).filter(b => b.trans);
+    }
+
+    // Sin separadores → una sola opción
+    const one = splitTranslationAndExplanation(src);
+    return one.trans ? [one] : [];
   }
 
-  // ---------- Overlay ----------
-  function showTranslationOverlay(original, translation) {
+  function renderOption(container, item, onChoose) {
+    const block = document.createElement("div");
+    block.style = "margin-top:12px;padding:12px;border:1px solid #e0e0e0;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.04);outline:none;";
+    block.tabIndex = 0;
+
+    const btn = document.createElement("button");
+    btn.textContent = item.trans; // solo la traducción → NUNCA mostrará '--- ALT n ---'
+    btn.style = [
+      "all:unset;cursor:pointer;font-weight:700;font-size:18px;color:#1259d6;",
+      "display:block;margin-bottom:8px;line-height:1.35;word-break:break-word;white-space:pre-wrap;"
+    ].join("");
+    btn.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); onChoose(item.trans); }, { once:true });
+    block.appendChild(btn);
+
+    if (item.expl) {
+      const explEl = document.createElement("div");
+      explEl.style = "font-size:13px;color:#666;line-height:1.4;white-space:pre-wrap;word-break:break-word;";
+      explEl.textContent = `📝 ${item.expl}`;
+      block.appendChild(explEl);
+    }
+
+    container.appendChild(block);
+    return block;
+  }
+
+  async function showTranslationOverlay(original, bestOrList) {
     const { replaceComposerText, focusComposer } = window.WAT_HELPERS || {};
     const prev = document.getElementById(ID_WRAP); if (prev) prev.remove();
     removeLoadingOverlay();
 
-    const items = parseOptions(translation);
+    const items = parseOptions(bestOrList);
     if (!items.length) return;
 
-    // Título según idioma de opciones
-    const uiLang = guessUiLang(items);
-    const TITLE = uiLang === "es" ? "💡 Sugerencias" : "💡 Suggestions";
+    const uiLang = await getUiLang();
+    const STR = uiLang === "en"
+      ? { title:"💡 Suggestions", more:"Show 2 more", loading:"Loading…", close:"Close" }
+      : { title:"💡 Sugerencias", more:"Mostrar 2 más", loading:"Cargando…", close:"Cerrar" };
 
     const wrap = document.createElement("div");
     wrap.id = ID_WRAP;
     wrap.style = [
-      "position:fixed;bottom:100px;right:20px;width:420px;max-height:60vh;overflow:auto;",
+      "position:fixed;bottom:100px;right:20px;width:min(560px,92vw);max-height:70vh;overflow:auto;",
       "background:#fff;color:#111;padding:18px;border-radius:12px;",
       "box-shadow:0 6px 16px rgba(0,0,0,0.25);z-index:99999;",
-      "font-family:sans-serif;font-size:14px;"
+      "font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Inter,sans-serif;font-size:14px;"
     ].join("");
+    wrap.style.visibility = "hidden";
 
-    // Header
     const header = document.createElement("div");
     header.style = "display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;";
-    header.innerHTML = `<strong style="font-size:15px">${TITLE}</strong>`;
+    header.innerHTML = `<strong style="font-size:16px">${STR.title}</strong>`;
     const close = document.createElement("button");
     close.textContent = "✕";
+    close.title = STR.close;
     close.style = "all:unset;cursor:pointer;font-size:16px;color:#555;padding:4px 6px;border-radius:6px;";
     close.addEventListener("click", () => { wrap.remove(); focusComposer?.(); }, { once:true });
     header.appendChild(close);
@@ -112,104 +152,65 @@
     const list = document.createElement("div");
     wrap.appendChild(list);
 
-    // Para navegación con teclas
-    const blocksEls = [];
-
-    items.forEach(({ trans, expl }, i) => {
-      const block = document.createElement("div");
-      block.style = "margin-top:12px;padding:12px;border:1px solid #e0e0e0;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.04);outline:none;";
-      block.tabIndex = 0;
-
-      const btn = document.createElement("button");
-      btn.textContent = trans;                   // sólo la traducción
-      btn.style = [
-        "all:unset;cursor:pointer;font-weight:600;font-size:15px;color:#0056b3;",
-        "display:block;margin-bottom:8px;line-height:1.3;word-break:break-word;"
-      ].join("");
-      // Aceptar por clic
-      btn.addEventListener("click", async (ev) => {
-        ev.preventDefault(); ev.stopPropagation();
-        btn.disabled = true;
-        await replaceComposerText?.(trans);
-        wrap.remove();
-        focusComposer?.();
-      }, { once:true });
-      block.appendChild(btn);
-
-      if (expl) {
-        const explEl = document.createElement("div");
-        explEl.style = "font-size:13px;color:#555;line-height:1.4;white-space:pre-wrap;word-break:break-word;";
-        explEl.textContent = `📝 ${expl}`;
-        block.appendChild(explEl);
-      }
-
-      // efecto de "seleccionado"
-      block.addEventListener("focus", () => block.style.borderColor = "#6ea8fe");
-      block.addEventListener("blur",  () => block.style.borderColor = "#e0e0e0");
-
-      list.appendChild(block);
-      blocksEls.push({ block, btn, trans });
+    renderOption(list, items[0], async (chosen) => {
+      await replaceComposerText?.(chosen);
+      wrap.remove(); focusComposer?.();
     });
 
-    document.body.appendChild(wrap);
+    const moreBtn = document.createElement("button");
+    moreBtn.textContent = STR.more;
+    moreBtn.style = "margin-top:10px;padding:8px 10px;border-radius:10px;border:1px solid #ddd;background:#f9f9f9;cursor:pointer;min-width:150px";
+    let expanded = false;
+    let busy = false;
 
-    // ---- Navegación con teclado ----
-    let idx = 0;
-    const setActive = (i) => {
-      idx = Math.max(0, Math.min(blocksEls.length - 1, i));
-      blocksEls[idx]?.block.focus();
+    moreBtn.onclick = async () => {
+      if (expanded || busy) return;
+      busy = true;
+      moreBtn.disabled = true;
+      moreBtn.style.opacity = ".7";
+      moreBtn.style.cursor = "default";
+      moreBtn.textContent = STR.loading + " ⏳";
+
+      try{
+        const moreRaw = await window.fetchTranslationMore?.(original);
+        const moreItems = parseOptions(moreRaw).slice(0,2);
+        moreItems.forEach(it => renderOption(list, it, async (chosen) => {
+          await replaceComposerText?.(chosen);
+          wrap.remove(); focusComposer?.();
+        }));
+        expanded = true;
+        moreBtn.remove();
+      }catch(e){
+        console.warn("[WAT/ui] more error:", e);
+        moreBtn.disabled = false;
+        moreBtn.style.opacity = "1";
+        moreBtn.style.cursor = "pointer";
+        moreBtn.textContent = STR.more + " ↻";
+        busy = false;
+      }
     };
-    setActive(0);
+    wrap.appendChild(moreBtn);
+
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => { wrap.style.visibility = "visible"; });
 
     const onKey = (e) => {
       if (!wrap.isConnected) { document.removeEventListener("keydown", onKey, { capture:true }); return; }
-
-      if (e.key === "Escape") {
-        e.preventDefault(); e.stopPropagation();
-        wrap.remove(); focusComposer?.(); return;
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault(); e.stopPropagation();
-        setActive(idx + 1); return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault(); e.stopPropagation();
-        setActive(idx - 1); return;
-      }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); wrap.remove(); focusComposer?.(); return; }
       if (e.key === "Enter") {
         e.preventDefault(); e.stopPropagation();
-        const t = blocksEls[idx]?.trans || "";
-        if (t) {
-          replaceComposerText?.(t).then(()=>{ wrap.remove(); focusComposer?.(); });
-        } else {
-          wrap.remove(); focusComposer?.();
-        }
-        return;
-      }
-      // numérico rápido 1/2/3
-      if (/^[1-9]$/.test(e.key)) {
-        const n = Number(e.key) - 1;
-        if (n < blocksEls.length) {
-          e.preventDefault(); e.stopPropagation();
-          const t = blocksEls[n]?.trans || "";
-          if (t) {
-            replaceComposerText?.(t).then(()=>{ wrap.remove(); focusComposer?.(); });
-          } else {
-            wrap.remove(); focusComposer?.();
-          }
-        }
+        const firstBtn = list.querySelector("button");
+        if (firstBtn) firstBtn.click(); else { wrap.remove(); focusComposer?.(); }
       }
     };
     document.addEventListener("keydown", onKey, { capture:true });
 
-    // Limpia el handler cuando se quite el overlay
     const obs = new MutationObserver(() => {
       if (!wrap.isConnected) document.removeEventListener("keydown", onKey, { capture:true });
     });
     obs.observe(document.body, { childList: true });
   }
 
-  // Exponer API que usa el resto del código
   window.showLoadingOverlay = showLoadingOverlay;
   window.removeLoadingOverlay = removeLoadingOverlay;
   window.showTranslationOverlay = showTranslationOverlay;

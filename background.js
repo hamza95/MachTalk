@@ -1,12 +1,20 @@
-// background.js (MV3 service worker)
+"use strict";
+
 chrome.commands.onCommand.addListener(async (command) => {
-    if (command !== "translate_current") return;
-    try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!tab || !tab.id) return;
-      chrome.tabs.sendMessage(tab.id, { type: "TRANSLATE_CURRENT_MESSAGE" }, () => void 0);
-    } catch (e) {
-      console.warn("[bg] onCommand error:", e);
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.id) return;
+
+    if (command === "translate_current") {
+      chrome.tabs.sendMessage(tab.id, { type: "TRANSLATE_CURRENT_MESSAGE" });
+    } else if (command === "translate_history") {
+      chrome.tabs.sendMessage(tab.id, { type: "TRANSLATE_HISTORY_NOW" });
     }
-  });
-  
+  } catch (e) {
+    console.error("[bg] commands error:", e);
+  }
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+  console.log("[bg] Installed/updated.");
+});
