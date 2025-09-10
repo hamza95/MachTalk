@@ -120,24 +120,42 @@
       ];
       return lang==="en" ? en : es;
     }
-  
+
+    function isDarkMode() {
+      const html = document.documentElement;
+      return html.classList.contains("dark") ||
+             html.getAttribute("data-theme") === "dark" ||
+             (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    }
+
     function baseInputCss() {
+      const d = isDarkMode();
       return [
-        "width:100%","height:44px","border:1px solid #ddd","border-radius:12px",
-        "padding:8px 12px","font-size:15px","outline:none","background:#fff"
+        "width:100%","height:44px",
+        `border:1px solid ${d ? "#555" : "#ddd"}`,"border-radius:12px",
+        "padding:8px 12px","font-size:15px","outline:none",
+        `background:${d ? "#2a2a2a" : "#fff"}`,
+        `color:${d ? "#eee" : "#111"}`
       ].join(";");
     }
     function baseTextCss() {
+      const d = isDarkMode();
       return [
-        "width:100%","min-height:90px","border:1px solid #ddd","border-radius:12px",
-        "padding:10px 12px","font-size:15px","outline:none","background:#fff","resize:vertical"
+        "width:100%","min-height:90px",
+        `border:1px solid ${d ? "#555" : "#ddd"}`,"border-radius:12px",
+        "padding:10px 12px","font-size:15px","outline:none",
+        `background:${d ? "#2a2a2a" : "#fff"}`,
+        `color:${d ? "#eee" : "#111"}`,"resize:vertical"
       ].join(";");
     }
-    function labelCss(){ return "display:block;margin:12px 0 6px;font-weight:600;font-size:14px;color:#222"; }
+    function labelCss(){
+      return `display:block;margin:12px 0 6px;font-weight:600;font-size:14px;color:${isDarkMode()?"#ddd":"#222"}`;
+    }
     function buttonCss(primary){
+      const d = isDarkMode();
       return [
         "border:none","border-radius:12px","padding:10px 18px","font-size:15px","cursor:pointer",
-        primary ? "background:#1a73e8;color:#fff" : "background:#f3f4f6;color:#111"
+        primary ? "background:#1a73e8;color:#fff" : `background:${d?"#333":"#f3f4f6"};color:${d?"#eee":"#111"}`
       ].join(";");
     }
   
@@ -186,7 +204,8 @@
       wrap.id = "wat_contact_modal";
       wrap.style = "position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:999999;display:flex;align-items:center;justify-content:center";
       const card = document.createElement("div");
-      card.style = "width:min(560px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:18px 18px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28)";
+      const dark = isDarkMode();
+      card.style = `width:min(560px,92vw);max-height:88vh;overflow:auto;background:${dark?"#1e1e1e":"#fff"};color:${dark?"#eee":"#111"};border-radius:16px;padding:18px 18px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28)`;
       wrap.appendChild(card);
   
       const h2 = document.createElement("div");
@@ -195,7 +214,7 @@
       card.appendChild(h2);
   
       const note = document.createElement("div");
-      note.style = "font-size:13px;color:#666;margin:-6px 0 10px";
+      note.style = `font-size:13px;color:${dark?"#aaa":"#666"};margin:-6px 0 10px`;
       note.textContent = t(lang, "note");
       card.appendChild(note);
   

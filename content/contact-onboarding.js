@@ -28,11 +28,28 @@
       const A = 127397; return String.fromCodePoint(...[...code].map(c=>c.charCodeAt(0)+A));
     }
     const COUNTRIES = ["auto","US","GB","CA","AU","IE","ES","MX","AR","CL","CO","PE","CR","UY","VE","BR","FR","IT","DE","PT","NL","SE","NO","DK"];
-  
-    function cssInput(){return"width:100%;height:44px;border:1px solid #ddd;border-radius:12px;padding:8px 12px;font-size:15px;background:#fff;outline:none";}
-    function cssText(){return"width:100%;min-height:90px;border:1px solid #ddd;border-radius:12px;padding:10px 12px;font-size:15px;background:#fff;outline:none;resize:vertical";}
-    function cssLabel(){return"display:block;margin:12px 0 6px;font-weight:600;font-size:14px;color:#222";}
-    function cssBtn(p){return`border:none;border-radius:12px;padding:10px 18px;font-size:15px;cursor:pointer;${p?'background:#1a73e8;color:#fff':'background:#f3f4f6;color:#111'}`;}
+
+    function isDarkMode(){
+      const html = document.documentElement;
+      return html.classList.contains("dark") ||
+             html.getAttribute("data-theme") === "dark" ||
+             (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    }
+    function cssInput(){
+      const d = isDarkMode();
+      return `width:100%;height:44px;border:1px solid ${d?"#555":"#ddd"};border-radius:12px;padding:8px 12px;font-size:15px;background:${d?"#2a2a2a":"#fff"};color:${d?"#eee":"#111"};outline:none`;
+    }
+    function cssText(){
+      const d = isDarkMode();
+      return `width:100%;min-height:90px;border:1px solid ${d?"#555":"#ddd"};border-radius:12px;padding:10px 12px;font-size:15px;background:${d?"#2a2a2a":"#fff"};color:${d?"#eee":"#111"};outline:none;resize:vertical`;
+    }
+    function cssLabel(){
+      return `display:block;margin:12px 0 6px;font-weight:600;font-size:14px;color:${isDarkMode()?"#ddd":"#222"}`;
+    }
+    function cssBtn(p){
+      const d = isDarkMode();
+      return `border:none;border-radius:12px;padding:10px 18px;font-size:15px;cursor:pointer;${p?'background:#1a73e8;color:#fff':`background:${d?'#333':'#f3f4f6'};color:${d?'#eee':'#111'}`}`;
+    }
   
     function buildCountrySelect(selVal){
       const s = document.createElement("select"); s.style = cssInput();
@@ -50,7 +67,8 @@
       const prev=document.getElementById("wat_contact_modal"); if(prev) prev.remove();
       const wrap=document.createElement("div"); wrap.id="wat_contact_modal";
       wrap.style="position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:999999;display:flex;align-items:center;justify-content:center";
-      const card=document.createElement("div"); card.style="width:min(560px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:18px 18px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28)";
+      const card=document.createElement("div"); const d=isDarkMode();
+      card.style=`width:min(560px,92vw);max-height:88vh;overflow:auto;background:${d?"#1e1e1e":"#fff"};color:${d?"#eee":"#111"};border-radius:16px;padding:18px 18px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28)`;
       wrap.appendChild(card);
   
       const h2=document.createElement("div"); h2.style="font-weight:700;font-size:20px;margin:6px 0 12px"; h2.textContent="Configurar contacto"; card.appendChild(h2);
