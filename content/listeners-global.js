@@ -90,6 +90,21 @@
     return list[0];
   }
 
+  function findReplyCloseBtn() {
+    const xp = '//*[@id="main"]/footer/div[2]/div/div/span/div/div/div[2]/button';
+    try {
+      const res = document.evaluate(xp, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+      const btn = res.singleNodeValue;
+      if (btn && btn.offsetParent !== null) return btn;
+    } catch (_) {}
+    return null;
+  }
+
+  function calcBottom(el) {
+    const r = el.getBoundingClientRect();
+    return (window.innerHeight - r.top) + (r.height || 40) + GAP;
+  }
+
   function ensureGear() {
     let g = document.getElementById("watc_gear_btn");
     if (!g) {
@@ -130,16 +145,13 @@
     if (!chatIsOpen()) { gear.style.display = "none"; return; }
     gear.style.display = "flex";
 
-    const tgt = findScrollBtn();
-    if (!tgt) {
-      gear.style.right  = DEFAULT_RIGHT + "px";
-      gear.style.bottom = DEFAULT_BOTTOM + "px";
-      return;
-    }
-    const r = tgt.getBoundingClientRect();
-    // ponerla justo por encima del botón nativo
-    const bottom = Math.max(MIN_BOTTOM, Math.min(MAX_BOTTOM, (window.innerHeight - r.top) + (r.height || 40) + GAP));
-    gear.style.right  = DEFAULT_RIGHT + "px";
+    let bottom = DEFAULT_BOTTOM;
+    const scrollBtn = findScrollBtn();
+    if (scrollBtn) bottom = calcBottom(scrollBtn);
+    const replyBtn = findReplyCloseBtn();
+    if (replyBtn) bottom = Math.max(bottom, calcBottom(replyBtn));
+    bottom = Math.max(MIN_BOTTOM, Math.min(MAX_BOTTOM, bottom));
+    gear.style.right = DEFAULT_RIGHT + "px";
     gear.style.bottom = bottom + "px";
   }
 
