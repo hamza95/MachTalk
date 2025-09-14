@@ -49,6 +49,7 @@
       const sel = document.createElement("select");
       sel.id = id || "";
       sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
+      sel.dataset.baseHeight = "44px";
 
       COUNTRIES.forEach(c => {
         const o = document.createElement("option");
@@ -62,9 +63,13 @@
       sel.size = 1;
       sel.addEventListener("focus", () => {
         sel.size = Math.min(COUNTRIES.length, 10);
+        sel.style.height = "auto";
+        sel.style.maxHeight = "260px";
       });
       sel.addEventListener("blur", () => {
         sel.size = 1;
+        sel.style.height = sel.dataset.baseHeight;
+        sel.style.maxHeight = sel.dataset.baseHeight;
       });
       sel.addEventListener("keydown", (e) => {
         if (e.key === "Enter") sel.blur();
