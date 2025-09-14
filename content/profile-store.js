@@ -74,6 +74,7 @@
       sel.addEventListener("keydown", (e) => {
         if (e.key === "Enter") sel.blur();
       });
+      sel.addEventListener("change", () => sel.blur());
 
       return sel;
     }
@@ -141,6 +142,38 @@
         "Landlord","Tenant","Support agent","Other"
       ];
       return lang==="en" ? en : es;
+    }
+
+    function buildRelationSelect(selected, lang="es", id) {
+      const opts = relationOptions(lang);
+      const sel = document.createElement("select");
+      sel.id = id || "";
+      sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
+      sel.dataset.baseHeight = "44px";
+      opts.forEach(name => {
+        const o = document.createElement("option");
+        o.value = name;
+        o.textContent = name;
+        sel.appendChild(o);
+      });
+      const match = opts.find(x => x.toLowerCase() === String(selected || "").toLowerCase());
+      sel.value = match || opts[0];
+      sel.size = 1;
+      sel.addEventListener("focus", () => {
+        sel.size = Math.min(opts.length, 10);
+        sel.style.height = "auto";
+        sel.style.maxHeight = "260px";
+      });
+      sel.addEventListener("blur", () => {
+        sel.size = 1;
+        sel.style.height = sel.dataset.baseHeight;
+        sel.style.maxHeight = sel.dataset.baseHeight;
+      });
+      sel.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sel.blur();
+      });
+      sel.addEventListener("change", () => sel.blur());
+      return sel;
     }
 
     function baseInputCss() {
@@ -243,17 +276,7 @@
   
       // relación (localizada + opciones extra)
       const lbl3 = document.createElement("label"); lbl3.style = labelCss(); lbl3.textContent = t(lang, "relation");
-      const selRel = document.createElement("select"); selRel.style = baseInputCss();
-      const options = relationOptions(lang);
-      options.forEach(name => {
-        const o = document.createElement("option");
-        o.textContent = name;
-        o.value = name; // guardamos literal localizado
-        selRel.appendChild(o);
-      });
-      // Si el valor guardado no está (cambiaste idioma), cae en “Friend/Amigo”
-      const match = options.find(x => x.toLowerCase() === (cur.relation || "Friend").toLowerCase());
-      selRel.value = match || options[0];
+      const selRel = buildRelationSelect(cur.relation || "Friend", lang, "wat_contact_relation");
       cont.append(lbl3, selRel);
   
       // notas
@@ -312,6 +335,7 @@
       upsertUserProfile,
       openUserProfileModal,
       buildCountrySelect,
+      buildRelationSelect,
       currentUiLang,
       t
     };
