@@ -1,34 +1,42 @@
-function detectAndInterceptEnterKey() {
-  const observer = new MutationObserver(() => {
-    const textarea = Array.from(document.querySelectorAll('div[contenteditable="true"][role="textbox"]'))
-      .find(el => el.getAttribute('aria-label')?.toLowerCase().includes('type a message'));
+(function () {
+  "use strict";
 
-    if (textarea && !textarea.dataset.interceptorAttached) {
-      textarea.dataset.interceptorAttached = "true";
+  function initSelectionTranslateListener() {
+    const observer = new MutationObserver(() => {
+      const composer = Array.from(
+        document.querySelectorAll('div[contenteditable="true"][role="textbox"]')
+      ).find((el) => el.getAttribute("aria-label")?.toLowerCase().includes("type a message"));
 
-      textarea.addEventListener("keydown", (e) => {
-        if (e.key.toLowerCase() === "a" && e.ctrlKey) {
-          e.preventDefault();
+      if (composer && !composer.dataset.interceptorAttached) {
+        composer.dataset.interceptorAttached = "true";
 
-          setTimeout(async () => {
-            const message = window.getSelection().toString().trim();
-            if (message && isEnglish(message)) {
-              showLoadingOverlay();
+        composer.addEventListener("keydown", (e) => {
+          if (e.key.toLowerCase() === "a" && e.ctrlKey) {
+            e.preventDefault();
 
-              try {
-                const translation = await fetchTranslation(message);
-                removeLoadingOverlay();
-                showTranslationOverlay(message, translation, textarea);
-              } catch (err) {
-                console.error("❌ Translation error:", err);
-                removeLoadingOverlay();
+            setTimeout(async () => {
+              const message = window.getSelection().toString().trim();
+              if (message && isEnglish(message)) {
+                showLoadingOverlay();
+
+                try {
+                  const translation = await fetchTranslation(message);
+                  removeLoadingOverlay();
+                  showTranslationOverlay(message, translation, composer);
+                } catch (err) {
+                  console.error("❌ Translation error:", err);
+                  removeLoadingOverlay();
+                }
               }
-            }
-          }, 0);
-        }
-      }, true);
-    }
-  });
+            }, 0);
+          }
+        }, true);
+      }
+    });
 
-  observer.observe(document.body, { childList: true, subtree: true });
-}
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  initSelectionTranslateListener();
+})();
+
