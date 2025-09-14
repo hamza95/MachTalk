@@ -44,12 +44,22 @@
       { code: "NO", name: "Norge" },
       { code: "DK", name: "Danmark" }
     ];
-  
+
+    function ensureHoverCss() {
+      if (document.getElementById("wat_scroll_select_css")) return;
+      const style = document.createElement("style");
+      style.id = "wat_scroll_select_css";
+      style.textContent = ".wat-scroll-select option:hover{background:#e8f0fe;}";
+      document.head.appendChild(style);
+    }
+
     function buildCountrySelect(selected, id) {
       const sel = document.createElement("select");
       sel.id = id || "";
+      sel.className = "wat-scroll-select";
       sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
       sel.dataset.baseHeight = "44px";
+      ensureHoverCss();
 
       COUNTRIES.forEach(c => {
         const o = document.createElement("option");
@@ -148,8 +158,10 @@
       const opts = relationOptions(lang);
       const sel = document.createElement("select");
       sel.id = id || "";
+      sel.className = "wat-scroll-select";
       sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
       sel.dataset.baseHeight = "44px";
+      ensureHoverCss();
       opts.forEach(name => {
         const o = document.createElement("option");
         o.value = name;
