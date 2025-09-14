@@ -48,8 +48,8 @@
     function buildCountrySelect(selected, id) {
       const sel = document.createElement("select");
       sel.id = id || "";
-      sel.style = baseInputCss();
-  
+      sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
+
       COUNTRIES.forEach(c => {
         const o = document.createElement("option");
         o.value = c.code;
@@ -57,6 +57,19 @@
         if ((selected || "").toUpperCase() === c.code) o.selected = true;
         sel.appendChild(o);
       });
+
+      // expandible para scroll fluido + teclado
+      sel.size = 1;
+      sel.addEventListener("focus", () => {
+        sel.size = Math.min(COUNTRIES.length, 10);
+      });
+      sel.addEventListener("blur", () => {
+        sel.size = 1;
+      });
+      sel.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sel.blur();
+      });
+
       return sel;
     }
   
@@ -80,6 +93,8 @@
           cancel: "Cancel",
           close: "Close",
           save: "Save",
+          saving: "Saving…",
+          saved: "✓ Saved",
           note: "Saving preferences by visible name for this chat."
         },
         es: {
@@ -94,6 +109,8 @@
           cancel: "Cancelar",
           close: "Cerrar",
           save: "Guardar",
+          saving: "Guardando…",
+          saved: "✓ Guardado",
           note: "Guardaremos esta preferencia asociada al nombre visible del chat."
         }
       };
@@ -246,18 +263,31 @@
       const cancel = document.createElement("button"); cancel.style = buttonCss(false); cancel.textContent = required ? t(lang,"cancel") : t(lang,"close");
       const save   = document.createElement("button"); save.style   = buttonCss(true);  save.textContent = t(lang, "save");
       row.append(cancel, save); card.appendChild(row);
-  
+
       cancel.onclick = () => wrap.remove();
       save.onclick = async () => {
+        save.disabled = true;
+        const orig = save.textContent;
+        save.textContent = t(lang, "saving");
         const data = {
           lang: selLang.value,
           country: selCountry.value,
           relation: selRel.value,
           notes: ta.value.trim()
         };
-        await setForChatKey(key, data);
-        wrap.remove();
-        return data;
+        try {
+          await setForChatKey(key, data);
+          save.textContent = t(lang, "saved");
+          setTimeout(() => {
+            wrap.remove();
+          }, 800);
+          return data;
+        } finally {
+          setTimeout(() => {
+            save.disabled = false;
+            save.textContent = orig;
+          }, 800);
+        }
       };
   
       document.body.appendChild(wrap);
@@ -275,7 +305,10 @@
     window.WAT_PROFILE = {
       getUserProfile,
       upsertUserProfile,
-      openUserProfileModal
+      openUserProfileModal,
+      buildCountrySelect,
+      currentUiLang,
+      t
     };
   
     window.WAT_CONTACT = {
