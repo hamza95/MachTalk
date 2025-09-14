@@ -44,12 +44,23 @@
       { code: "NO", name: "Norge" },
       { code: "DK", name: "Danmark" }
     ];
-  
+
+    function ensureHoverCss() {
+      if (document.getElementById("wat_scroll_select_css")) return;
+      const style = document.createElement("style");
+      style.id = "wat_scroll_select_css";
+      style.textContent = ".wat-scroll-select option:hover{background:#e8f0fe;}";
+      document.head.appendChild(style);
+    }
+
     function buildCountrySelect(selected, id) {
       const sel = document.createElement("select");
       sel.id = id || "";
-      sel.style = baseInputCss();
-  
+      sel.className = "wat-scroll-select";
+      sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
+      sel.dataset.baseHeight = "44px";
+      ensureHoverCss();
+
       COUNTRIES.forEach(c => {
         const o = document.createElement("option");
         o.value = c.code;
@@ -57,6 +68,24 @@
         if ((selected || "").toUpperCase() === c.code) o.selected = true;
         sel.appendChild(o);
       });
+
+      // expandible para scroll fluido + teclado
+      sel.size = 1;
+      sel.addEventListener("focus", () => {
+        sel.size = Math.min(COUNTRIES.length, 10);
+        sel.style.height = "auto";
+        sel.style.maxHeight = "260px";
+      });
+      sel.addEventListener("blur", () => {
+        sel.size = 1;
+        sel.style.height = sel.dataset.baseHeight;
+        sel.style.maxHeight = sel.dataset.baseHeight;
+      });
+      sel.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sel.blur();
+      });
+      sel.addEventListener("change", () => sel.blur());
+
       return sel;
     }
   
@@ -80,6 +109,8 @@
           cancel: "Cancel",
           close: "Close",
           save: "Save",
+          saving: "Saving…",
+          saved: "✓ Saved",
           note: "Saving preferences by visible name for this chat."
         },
         es: {
@@ -94,6 +125,8 @@
           cancel: "Cancelar",
           close: "Cerrar",
           save: "Guardar",
+          saving: "Guardando…",
+          saved: "✓ Guardado",
           note: "Guardaremos esta preferencia asociada al nombre visible del chat."
         }
       };
@@ -119,6 +152,40 @@
         "Landlord","Tenant","Support agent","Other"
       ];
       return lang==="en" ? en : es;
+    }
+
+    function buildRelationSelect(selected, lang="es", id) {
+      const opts = relationOptions(lang);
+      const sel = document.createElement("select");
+      sel.id = id || "";
+      sel.className = "wat-scroll-select";
+      sel.style = baseInputCss() + ";overflow-y:auto;scroll-behavior:smooth";
+      sel.dataset.baseHeight = "44px";
+      ensureHoverCss();
+      opts.forEach(name => {
+        const o = document.createElement("option");
+        o.value = name;
+        o.textContent = name;
+        sel.appendChild(o);
+      });
+      const match = opts.find(x => x.toLowerCase() === String(selected || "").toLowerCase());
+      sel.value = match || opts[0];
+      sel.size = 1;
+      sel.addEventListener("focus", () => {
+        sel.size = Math.min(opts.length, 10);
+        sel.style.height = "auto";
+        sel.style.maxHeight = "260px";
+      });
+      sel.addEventListener("blur", () => {
+        sel.size = 1;
+        sel.style.height = sel.dataset.baseHeight;
+        sel.style.maxHeight = sel.dataset.baseHeight;
+      });
+      sel.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sel.blur();
+      });
+      sel.addEventListener("change", () => sel.blur());
+      return sel;
     }
 
     function baseInputCss() {
@@ -221,17 +288,7 @@
   
       // relación (localizada + opciones extra)
       const lbl3 = document.createElement("label"); lbl3.style = labelCss(); lbl3.textContent = t(lang, "relation");
-      const selRel = document.createElement("select"); selRel.style = baseInputCss();
-      const options = relationOptions(lang);
-      options.forEach(name => {
-        const o = document.createElement("option");
-        o.textContent = name;
-        o.value = name; // guardamos literal localizado
-        selRel.appendChild(o);
-      });
-      // Si el valor guardado no está (cambiaste idioma), cae en “Friend/Amigo”
-      const match = options.find(x => x.toLowerCase() === (cur.relation || "Friend").toLowerCase());
-      selRel.value = match || options[0];
+      const selRel = buildRelationSelect(cur.relation || "Friend", lang, "wat_contact_relation");
       cont.append(lbl3, selRel);
   
       // notas
@@ -246,18 +303,31 @@
       const cancel = document.createElement("button"); cancel.style = buttonCss(false); cancel.textContent = required ? t(lang,"cancel") : t(lang,"close");
       const save   = document.createElement("button"); save.style   = buttonCss(true);  save.textContent = t(lang, "save");
       row.append(cancel, save); card.appendChild(row);
-  
+
       cancel.onclick = () => wrap.remove();
       save.onclick = async () => {
+        save.disabled = true;
+        const orig = save.textContent;
+        save.textContent = t(lang, "saving");
         const data = {
           lang: selLang.value,
           country: selCountry.value,
           relation: selRel.value,
           notes: ta.value.trim()
         };
-        await setForChatKey(key, data);
-        wrap.remove();
-        return data;
+        try {
+          await setForChatKey(key, data);
+          save.textContent = t(lang, "saved");
+          setTimeout(() => {
+            wrap.remove();
+          }, 800);
+          return data;
+        } finally {
+          setTimeout(() => {
+            save.disabled = false;
+            save.textContent = orig;
+          }, 800);
+        }
       };
   
       document.body.appendChild(wrap);
@@ -275,7 +345,11 @@
     window.WAT_PROFILE = {
       getUserProfile,
       upsertUserProfile,
-      openUserProfileModal
+      openUserProfileModal,
+      buildCountrySelect,
+      buildRelationSelect,
+      currentUiLang,
+      t
     };
   
     window.WAT_CONTACT = {
