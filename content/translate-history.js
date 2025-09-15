@@ -14,11 +14,7 @@
   const ATTR_ORIG = "data-watr-orig";
   const ATTR_LANG = "data-watr-lang";
 
-  const ES_CHARS=/[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
-  const ES_STOP = /\b(que|de|la|el|y|a|en|no|es|si|lo|me|te|se|mi|tu|ya|pero|porque|para|con|por|esto|eso|esta|hola|gracias)\b/i;
-  const EN_STOP = /\b(the|and|or|is|are|you|your|to|of|in|that|for|this|with|be|have|not|hello|thanks|please|want|need|will|could|should|like|love|we|they|i)\b/i;
-  const looksES = s => ES_CHARS.test(s) || ES_STOP.test(s);
-  const looksEN = s => !ES_CHARS.test(s) && EN_STOP.test(s);
+  // heuristics removed: always translate to target language
 
   async function targetLang() {
     const u = await window.WAT_PROFILE?.getUserProfile?.();
@@ -37,16 +33,19 @@
   }
 
   function findTextContainer(b) {
-    return b.querySelector(".selectable-text") || b.querySelector('[dir="auto"]');
-  }
-  function bubbleHasOnlyMedia(b) {
-    const c = findTextContainer(b);
-    if (c && (c.innerText || c.textContent).trim()) return false;
-    return b.querySelector("img,video,audio") != null;
+    const nodes = Array.from(b.querySelectorAll(".selectable-text"));
+    if (!nodes.length) return null;
+    const valid = nodes.filter(n => !n.closest("[data-testid=\"reply-to-msg-container\"]"));
+    return (valid.at(-1) || nodes.at(-1)) || null;
   }
   function readText(b) {
-    const c = findTextContainer(b); if (!c) return "";
-    let raw = (c.innerText || c.textContent || "").trim();
+    const c = findTextContainer(b);
+    let raw = c ? (c.innerText || c.textContent || "").trim() : "";
+    if (!raw) {
+      const alt = b.querySelector("img[alt]")?.getAttribute("alt") ||
+        b.querySelector("[aria-label]")?.getAttribute("aria-label") || "";
+      raw = alt.trim();
+    }
     if (!raw) return "";
     const lines = raw.split("\n").filter(t => !/^\d{1,2}:\d{2}(\s*[AP]\.?M\.?)?$/i.test(t.trim()));
     return lines.join("\n").trim();
@@ -63,13 +62,17 @@
     const c = findTextContainer(b); if (!c) return;
     if (c.hasAttribute(ATTR_ORIG)) {
       c.textContent = c.getAttribute(ATTR_ORIG);
+      c.setAttribute(ATTR_LANG, "orig");
       c.removeAttribute(ATTR_ORIG);
-      c.removeAttribute(ATTR_LANG);
     }
   }
-  async function revertAll(){ qsa('[data-testid="msg-container"], div.copyable-text').forEach(revertBubble); }
+  async function revertAll(){
+    qsa('div.message-in, div.message-out, [data-testid="msg-container"]').forEach(revertBubble);
+  }
 
-  function allBubbles(){ return qsa('[data-testid="msg-container"], div.copyable-text'); }
+  function allBubbles(){
+    return qsa('div.message-in, div.message-out, [data-testid="msg-container"]');
+  }
   function inViewport(el){
     const r = el.getBoundingClientRect(), vH = window.innerHeight || 0, vW = window.innerWidth || 0;
     return r.bottom > 80 && r.top < vH - 60 && r.right > 40 && r.left < vW - 40;
@@ -122,16 +125,13 @@
   }
 
   async function processBubble(b, t, ctx) {
-    const c = findTextContainer(b); if (!c) return;
-    if (c.getAttribute(ATTR_LANG) === t) return;
-
-    if (bubbleHasOnlyMedia(b)) { c.setAttribute(ATTR_LANG, t); return; }
+    const c = findTextContainer(b);
+    if (!c) return;
+    const mark = c.getAttribute(ATTR_LANG);
+    if (mark === t || mark === "orig") return;
 
     const raw = readText(b);
-    if (!raw) { c.setAttribute(ATTR_LANG, t); return; }
-
-    if ((t === "es" && looksES(raw) && !looksEN(raw)) ||
-        (t === "en" && looksEN(raw) && !looksES(raw))) { c.setAttribute(ATTR_LANG, t); return; }
+    if (!raw) return;
 
     try {
       const tr = await translatePreserve(raw, t, ctx);
