@@ -14,11 +14,7 @@
   const ATTR_ORIG = "data-watr-orig";
   const ATTR_LANG = "data-watr-lang";
 
-  const ES_CHARS=/[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
-  const ES_STOP = /\b(que|de|la|el|y|a|en|no|es|si|lo|me|te|se|mi|tu|ya|pero|porque|para|con|por|esto|eso|esta|hola|gracias)\b/i;
-  const EN_STOP = /\b(the|and|or|is|are|you|your|to|of|in|that|for|this|with|be|have|not|hello|thanks|please|want|need|will|could|should|like|love|we|they|i)\b/i;
-  const looksES = s => ES_CHARS.test(s) || ES_STOP.test(s);
-  const looksEN = s => !ES_CHARS.test(s) && EN_STOP.test(s);
+  // heuristics removed: always translate to target language
 
   async function targetLang() {
     const u = await window.WAT_PROFILE?.getUserProfile?.();
@@ -37,7 +33,10 @@
   }
 
   function findTextContainer(b) {
-    return b.querySelector(".selectable-text") || b.querySelector('[dir="auto"]');
+    const nodes = Array.from(b.querySelectorAll(".selectable-text,[dir=\"auto\"]"));
+    if (!nodes.length) return null;
+    const valid = nodes.filter(n => !n.closest("[data-testid=\"reply-to-msg-container\"]"));
+    return (valid.at(-1) || nodes.at(-1)) || null;
   }
   function bubbleHasOnlyMedia(b) {
     const c = findTextContainer(b);
@@ -129,9 +128,6 @@
 
     const raw = readText(b);
     if (!raw) { c.setAttribute(ATTR_LANG, t); return; }
-
-    if ((t === "es" && looksES(raw) && !looksEN(raw)) ||
-        (t === "en" && looksEN(raw) && !looksES(raw))) { c.setAttribute(ATTR_LANG, t); return; }
 
     try {
       const tr = await translatePreserve(raw, t, ctx);
