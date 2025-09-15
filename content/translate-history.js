@@ -66,9 +66,13 @@
       c.removeAttribute(ATTR_LANG);
     }
   }
-  async function revertAll(){ qsa('[data-testid="msg-container"], div.copyable-text').forEach(revertBubble); }
+  async function revertAll(){
+    qsa('div.message-in, div.message-out, [data-testid="msg-container"]').forEach(revertBubble);
+  }
 
-  function allBubbles(){ return qsa('[data-testid="msg-container"], div.copyable-text'); }
+  function allBubbles(){
+    return qsa('div.message-in, div.message-out, [data-testid="msg-container"]');
+  }
   function inViewport(el){
     const r = el.getBoundingClientRect(), vH = window.innerHeight || 0, vW = window.innerWidth || 0;
     return r.bottom > 80 && r.top < vH - 60 && r.right > 40 && r.left < vW - 40;
