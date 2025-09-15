@@ -16,7 +16,8 @@
 
             setTimeout(async () => {
               const message = window.getSelection().toString().trim();
-              if (message && isEnglish(message)) {
+              const isEnglish = window.WAT_HELPERS?.isProbablyEnglish;
+              if (message && (!isEnglish || isEnglish(message))) {
                 showLoadingOverlay();
 
                 try {
