@@ -20,6 +20,10 @@
       e.preventDefault(); e.stopPropagation();
       try {
         await window.WAT_LAZY?.ensureHistoryModule?.();
+        if (window.WATR_HIST?.isRunning?.()) {
+          window.WATR_HIST.stopAll("user-toggle");
+          return;
+        }
         await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing: true });
         window.WATR_HIST?.startFlow?.();
       } catch (err) { console.error("[WAT] K flow error:", err); }

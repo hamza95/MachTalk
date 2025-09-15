@@ -40,7 +40,16 @@
   }
   function readText(b) {
     const c = findTextContainer(b);
-    let raw = c ? (c.innerText || c.textContent || "").trim() : "";
+    if (!c) return "";
+    let raw = "";
+    c.childNodes.forEach((n) => {
+      if (n.nodeType === Node.TEXT_NODE) raw += n.textContent || "";
+      else if (n.nodeType === Node.ELEMENT_NODE) {
+        const alt = n.getAttribute("alt") || n.getAttribute("aria-label") || "";
+        raw += alt || n.innerText || n.textContent || "";
+      }
+    });
+    raw = raw.trim();
     if (!raw) {
       const alt = b.querySelector("img[alt]")?.getAttribute("alt") ||
         b.querySelector("[aria-label]")?.getAttribute("aria-label") || "";
@@ -192,5 +201,5 @@
     finally { document.removeEventListener("visibilitychange", onVis, { once:true }); }
   }
 
-  window.WATR_HIST = { startFlow, stopAll, revertAll };
+  window.WATR_HIST = { startFlow, stopAll, revertAll, isRunning: () => running };
 })();
