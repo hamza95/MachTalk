@@ -26,7 +26,6 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         try{ window.removeLoadingOverlay?.(); }catch{}
-        try{ window.WATR_HIST?.stopAll?.("tab-hidden"); }catch{}
       }
     });
   

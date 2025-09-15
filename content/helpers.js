@@ -17,7 +17,14 @@ const sameText = (a,b) => stripTrailing(normSpaces(a)) === stripTrailing(normSpa
 // ---------- Detección mínima (expuesta por compatibilidad) ----------
 const ES_CHARS = /[ñáéíóúüÑÁÉÍÓÚÜ¡¿]/;
 function isProbablySpanish(s){ return ES_CHARS.test(String(s||"")); }
-function isProbablyEnglish(s){ return !ES_CHARS.test(String(s||"")); }
+function isProbablyEnglish(s){
+  const text = String(s || "");
+  try {
+    const res = window.WAT_LD?.detect?.(text);
+    if (res?.lang) return res.lang === "en";
+  } catch {}
+  return !ES_CHARS.test(text);
+}
 function detectLanguage(s){ return isProbablySpanish(s) ? "es" : "en"; }
 
 // ---------- localizar el composer ----------
