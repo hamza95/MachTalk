@@ -62,8 +62,8 @@
     const c = findTextContainer(b); if (!c) return;
     if (c.hasAttribute(ATTR_ORIG)) {
       c.textContent = c.getAttribute(ATTR_ORIG);
+      c.setAttribute(ATTR_LANG, "orig");
       c.removeAttribute(ATTR_ORIG);
-      c.removeAttribute(ATTR_LANG);
     }
   }
   async function revertAll(){
@@ -126,10 +126,12 @@
 
   async function processBubble(b, t, ctx) {
     const c = findTextContainer(b);
-    if (c && c.getAttribute(ATTR_LANG) === t) return;
+    if (!c) return;
+    const mark = c.getAttribute(ATTR_LANG);
+    if (mark === t || mark === "orig") return;
 
     const raw = readText(b);
-    if (!raw || !c) return;
+    if (!raw) return;
 
     try {
       const tr = await translatePreserve(raw, t, ctx);
