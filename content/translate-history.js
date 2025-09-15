@@ -33,7 +33,7 @@
   }
 
   function findTextContainer(b) {
-    const nodes = Array.from(b.querySelectorAll(".selectable-text,[dir=\"auto\"]"));
+    const nodes = Array.from(b.querySelectorAll(".selectable-text"));
     if (!nodes.length) return null;
     const valid = nodes.filter(n => !n.closest("[data-testid=\"reply-to-msg-container\"]"));
     return (valid.at(-1) || nodes.at(-1)) || null;
