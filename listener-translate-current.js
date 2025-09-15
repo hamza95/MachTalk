@@ -25,8 +25,11 @@
           return;
         }
 
-        const isEnglish = window.WAT_HELPERS?.isProbablyEnglish;
-        if (!isEnglish || isEnglish(message)) {
+        const detect = window.WAT_LD?.detect;
+        const isEnglish = detect
+          ? detect(message)?.lang === "en"
+          : window.WAT_HELPERS?.isProbablyEnglish?.(message);
+        if (isEnglish !== true) {
           showLoadingOverlay();
           try {
             const translation = await fetchTranslation(message);

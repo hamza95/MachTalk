@@ -23,7 +23,12 @@
     });
     mo.observe(document.documentElement, { childList:true, attributes:true, subtree:true });
   
-    document.addEventListener("visibilitychange", () => { if (document.hidden) cleanup("tab-hidden"); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        try{ window.removeLoadingOverlay?.(); }catch{}
+        try{ window.WATR_HIST?.stopAll?.("tab-hidden"); }catch{}
+      }
+    });
   
     lastK = getK();
     console.log(TAG, "ready key:", lastK);
