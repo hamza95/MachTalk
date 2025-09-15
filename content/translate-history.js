@@ -38,14 +38,14 @@
     const valid = nodes.filter(n => !n.closest("[data-testid=\"reply-to-msg-container\"]"));
     return (valid.at(-1) || nodes.at(-1)) || null;
   }
-  function bubbleHasOnlyMedia(b) {
-    const c = findTextContainer(b);
-    if (c && (c.innerText || c.textContent).trim()) return false;
-    return b.querySelector("img,video,audio") != null;
-  }
   function readText(b) {
-    const c = findTextContainer(b); if (!c) return "";
-    let raw = (c.innerText || c.textContent || "").trim();
+    const c = findTextContainer(b);
+    let raw = c ? (c.innerText || c.textContent || "").trim() : "";
+    if (!raw) {
+      const alt = b.querySelector("img[alt]")?.getAttribute("alt") ||
+        b.querySelector("[aria-label]")?.getAttribute("aria-label") || "";
+      raw = alt.trim();
+    }
     if (!raw) return "";
     const lines = raw.split("\n").filter(t => !/^\d{1,2}:\d{2}(\s*[AP]\.?M\.?)?$/i.test(t.trim()));
     return lines.join("\n").trim();
@@ -121,13 +121,11 @@
   }
 
   async function processBubble(b, t, ctx) {
-    const c = findTextContainer(b); if (!c) return;
-    if (c.getAttribute(ATTR_LANG) === t) return;
-
-    if (bubbleHasOnlyMedia(b)) { c.setAttribute(ATTR_LANG, t); return; }
+    const c = findTextContainer(b);
+    if (c && c.getAttribute(ATTR_LANG) === t) return;
 
     const raw = readText(b);
-    if (!raw) { c.setAttribute(ATTR_LANG, t); return; }
+    if (!raw || !c) return;
 
     try {
       const tr = await translatePreserve(raw, t, ctx);
