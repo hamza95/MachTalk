@@ -77,9 +77,9 @@
     const c = findTextContainer(b); if (!c) return;
     if (c.hasAttribute(ATTR_ORIG)) {
       c.textContent = c.getAttribute(ATTR_ORIG);
-      c.setAttribute(ATTR_LANG, "orig");
       c.removeAttribute(ATTR_ORIG);
     }
+    c.removeAttribute(ATTR_LANG);
   }
   async function revertAll(){
     qsa('div.message-in, div.message-out, [data-testid="msg-container"]').forEach(revertBubble);
@@ -143,7 +143,7 @@
     const c = findTextContainer(b);
     if (!c) return;
     const mark = c.getAttribute(ATTR_LANG);
-    if (mark === t || mark === "orig") return;
+    if (mark === t) return;
 
     const raw = readText(b);
     if (!raw) return;
@@ -194,6 +194,7 @@
 
   async function startFlow(){
     stopAll("before-start-reset");
+    await revertAll();
     await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing:true });
 
     const t = await targetLang();
