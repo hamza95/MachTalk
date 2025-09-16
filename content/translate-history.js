@@ -13,6 +13,7 @@
 
   const ATTR_ORIG = "data-watr-orig";
   const ATTR_LANG = "data-watr-lang";
+  const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
   // heuristics removed: always translate to target language
 
@@ -40,11 +41,25 @@
   }
   function readText(b) {
     const c = findTextContainer(b);
-    let raw = c ? (c.innerText || c.textContent || "").trim() : "";
+    if (!c) return "";
+    let raw = "";
+    const isEmoji = (s) => EMOJI_RE.test(String(s || ""));
+    c.childNodes.forEach((n) => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        raw += n.textContent || "";
+      } else if (n.nodeType === Node.ELEMENT_NODE) {
+        const alt = n.getAttribute("alt") || "";
+        const aria = n.getAttribute("aria-label") || "";
+        const emoji = alt || (isEmoji(aria) ? aria : "");
+        raw += emoji || n.innerText || n.textContent || "";
+      }
+    });
+    raw = raw.trim();
     if (!raw) {
-      const alt = b.querySelector("img[alt]")?.getAttribute("alt") ||
-        b.querySelector("[aria-label]")?.getAttribute("aria-label") || "";
-      raw = alt.trim();
+      const alt = b.querySelector("img[alt]")?.getAttribute("alt") || "";
+      const aria = b.querySelector("[aria-label]")?.getAttribute("aria-label") || "";
+      const emoji = alt || (isEmoji(aria) ? aria : "");
+      raw = emoji.trim();
     }
     if (!raw) return "";
     const lines = raw.split("\n").filter(t => !/^\d{1,2}:\d{2}(\s*[AP]\.?M\.?)?$/i.test(t.trim()));
@@ -62,9 +77,9 @@
     const c = findTextContainer(b); if (!c) return;
     if (c.hasAttribute(ATTR_ORIG)) {
       c.textContent = c.getAttribute(ATTR_ORIG);
-      c.setAttribute(ATTR_LANG, "orig");
       c.removeAttribute(ATTR_ORIG);
     }
+    c.removeAttribute(ATTR_LANG);
   }
   async function revertAll(){
     qsa('div.message-in, div.message-out, [data-testid="msg-container"]').forEach(revertBubble);
@@ -128,7 +143,7 @@
     const c = findTextContainer(b);
     if (!c) return;
     const mark = c.getAttribute(ATTR_LANG);
-    if (mark === t || mark === "orig") return;
+    if (mark === t) return;
 
     const raw = readText(b);
     if (!raw) return;
@@ -179,18 +194,19 @@
 
   async function startFlow(){
     stopAll("before-start-reset");
+    await revertAll();
     await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing:true });
 
     const t = await targetLang();
     const ctx = await buildCtx();
     console.log(TAG, "start → target:", t, ctx);
 
-    const onVis = () => { if (document.hidden) stopAll("tab-hidden"); };
-    document.addEventListener("visibilitychange", onVis, { once:true });
+    const onVis = () => { paused = document.hidden; };
+    document.addEventListener("visibilitychange", onVis);
 
     try { await workerLoop(t, ctx); }
-    finally { document.removeEventListener("visibilitychange", onVis, { once:true }); }
+    finally { document.removeEventListener("visibilitychange", onVis); }
   }
 
-  window.WATR_HIST = { startFlow, stopAll, revertAll };
+  window.WATR_HIST = { startFlow, stopAll, revertAll, isRunning: () => running };
 })();
