@@ -4,11 +4,12 @@
 WhatsApp Web Translator is a Chrome extension that adds an AI‑powered contextual translator to WhatsApp Web. It leverages OpenAI’s chat completions API to provide inline translations and alternatives for messages.
 
 ## Architecture
-- **Chrome Extension layout** with `manifest.json` defining background, content, and popup scripts.
-- **Background script** (`background.js`) listens for keyboard shortcuts through `chrome.commands` and relays actions to the active tab.
-- **Content scripts** in `content/` are modular IIFEs. Each module exposes features via `window.WAT_*` namespaces (e.g., `WAT_HELPERS`, `WAT_CONTACT`). Modules interact with the WhatsApp DOM, provide UI overlays, and call the translator.
-- **Popup** (`popup/`) manages settings such as the OpenAI API key.
-- No bundler is used; scripts are loaded individually and communicate through shared globals.
+- The extension is migrating to a layered, SOLID-friendly structure described in `docs/ARCHITECTURE.md`.
+- **Presentation layer** (content scripts, popup, background) consumes application services exposed via a shared container.
+- **Application layer** orchestrates use cases (translation, auth, history) and emits domain events.
+- **Domain layer** hosts entities/value objects for chats, profiles, and tokens.
+- **Infrastructure layer** adapts Chrome storage, OpenAI, and future backends to the domain ports.
+- Legacy `content/` IIFEs permanecen durante la migración; nuevo código vive en `src/` siguiendo el blueprint. Auth, profile, history y translation ya se resuelven a través del contenedor (`window.WAT.resolve("AuthService"|"ProfileService"|"HistoryTranslationService"|"TranslationService")`). El popup usa view models (`src/interface/popup/`) para enlazar DOM ↔ servicios. Hotkeys y UI de traducción ya fueron migrados; se eliminaron los antiguos `listeners-input.js` y `listener-translate-current.js`.
 
 ## Key Components
 - `background.js` – handles extension commands and messaging.

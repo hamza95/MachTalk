@@ -76,7 +76,37 @@
     </div>
   </div>
 
-  <script src="../content/auth-store.js"></script>
+  <script src="../src/infra/runtime/container.js"></script>
+  <script src="../src/infra/logging/logger.js"></script>
+  <script src="../src/shared/events/event-bus.js"></script>
+  <script src="../src/infra/storage/storage-driver.js"></script>
+  <script src="../src/infra/storage/storage-repository.js"></script>
+  <script src="../src/domain/auth/api-token.js"></script>
+  <script src="../src/domain/auth/user-account.js"></script>
+  <script src="../src/domain/auth/errors.js"></script>
+  <script src="../src/infra/auth/auth-repository.js"></script>
+  <script src="../src/app/auth/auth-events.js"></script>
+  <script src="../src/app/auth/auth-service.js"></script>
+  <script src="../src/domain/profile/user-profile.js"></script>
+  <script src="../src/domain/profile/contact-profile.js"></script>
+  <script src="../src/infra/profile/profile-repository.js"></script>
+  <script src="../src/app/profile/profile-events.js"></script>
+  <script src="../src/app/profile/profile-service.js"></script>
+  <script src="../src/domain/translation/translation-intent.js"></script>
+  <script src="../src/infra/translation/openai-adapter.js"></script>
+  <script src="../src/app/translation/translation-service.js"></script>
+  <script src="../src/app/translation/history-translation-service.js"></script>
+  <script src="../src/bootstrap/register-core.js"></script>
+  <script src="../src/bootstrap/register-auth.js"></script>
+  <script src="../src/bootstrap/register-profile.js"></script>
+  <script src="../src/bootstrap/register-translation.js"></script>
+  <script src="../src/bootstrap/expose.js"></script>
+  <script src="../src/interface/content/history/history-controller.js"></script>
+  <script src="../src/interface/content/profile/profile-controller.js"></script>
+  <script src="../src/interface/popup/auth-view-model.js"></script>
+  <script src="../src/interface/popup/profile-view-model.js"></script>
+  <script src="../src/interface/popup/popup-controller.js"></script>
+  <script src="../src/interface/popup/translation-controller.js"></script>
   <script src="../content/profile-store.js"></script>
   <script src="popup.js"></script>
 </body>

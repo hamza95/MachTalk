@@ -1,0 +1,8 @@
+{
+  "name": "whatsapp-translator-extension",
+  "version": "1.0.0",
+  "description": "WhatsApp Web Translator extension",
+  "scripts": {
+    "test": "node --test"
+  }
+}

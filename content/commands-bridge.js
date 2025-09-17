@@ -31,7 +31,14 @@
         showLoadingOverlay();
         let tr;
         try {
-          tr = await fetchTranslation(text); // autodirección + perfil por chat
+          const service = window.WAT?.translation;
+          if (service?.translateAuto) {
+            tr = await service.translateAuto({ text });
+          } else if (service?.translate) {
+            tr = await service.translate({ text });
+          } else {
+            tr = await fetchTranslation(text); // autodirección + perfil por chat
+          }
         } catch (e) {
           removeLoadingOverlay();
           alert(userFriendlyError(e));
