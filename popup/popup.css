@@ -4,6 +4,32 @@ html, body { width: var(--popup-w); min-width: var(--popup-w); }
 * { box-sizing: border-box; }
 body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; color:#111; }
 .wrap { width: var(--popup-w); }
+.view.hidden { display:none; }
+
+#auth-view { padding:18px 16px 22px; }
+#auth-view h2 { margin:0 0 8px; font-size:19px; }
+#auth-view form { margin-top:12px; }
+#auth-view .row { margin-top:12px; }
+
+.auth-saved { margin-top:20px; padding-top:14px; border-top:1px solid #eee; }
+.auth-saved-list { display:flex; flex-direction:column; gap:10px; }
+.auth-saved-list .auth-user {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; padding:10px 12px; border:1px solid #eee; border-radius:12px; background:#fafafa;
+}
+.auth-saved-list .auth-user.is-active { border-color:#0a84ff; background:#f0f6ff; }
+.auth-user-name { font-size:13px; font-weight:600; color:#333; }
+.auth-user-actions { display:flex; gap:6px; }
+.auth-user-actions .mini-btn {
+  all:unset;
+  padding:6px 10px;
+  border-radius:8px;
+  font-size:12px;
+  cursor:pointer;
+  background:#fff;
+  border:1px solid #ddd;
+}
+.auth-user-actions .mini-btn.primary { background:#0a84ff; border-color:#0a84ff; color:#fff; }
 
 .bar {
   display:flex; align-items:center; justify-content:space-between;
@@ -31,6 +57,32 @@ body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter,
 
 .btn { padding:10px 12px; border-radius:10px; cursor:pointer; border:1px solid #ddd; background:#fff; }
 .btn.primary { background:#0a84ff; color:#fff; border:none; font-weight:600; }
+.link-btn {
+  all:unset;
+  color:#0a84ff;
+  cursor:pointer;
+  font-size:12px;
+  padding:6px 8px;
+  border-radius:8px;
+}
+.link-btn:hover { background:rgba(10,132,255,.12); }
+.link-btn:active { background:rgba(10,132,255,.18); }
+
+.session-info {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:12px;
+}
+.session-email {
+  font-size:12px;
+  color:#444;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
 .hint { font-size:12px; color:#666; margin-top:8px; }
 .divider { height:1px; opacity:.7; background:linear-gradient(90deg,#eee,#f6f6f6,#eee); margin:16px 0; }
 

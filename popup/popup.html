@@ -8,43 +8,75 @@
 </head>
 <body>
   <div class="wrap">
-    <header class="bar">
-      <div class="brand">Machtalk</div>
-      <div class="tabs">
-        <button class="tab active" data-tab="me">Mi perfil</button>
-      </div>
-    </header>
-
-    <section id="me" class="pane active">
-      <h3>Tu perfil</h3>
-
-      <label class="lbl" for="native">Idioma nativo</label>
-      <select id="native" class="inp">
-        <option value="es">Español</option>
-        <option value="en">English</option>
-      </select>
-
-      <label class="lbl">País (elige una bandera o “auto”)</label>
-      <div id="country-wrap"></div>
-
-      <label class="lbl">Sobre mí (opcional)</label>
-      <textarea id="about" class="inp" rows="3" placeholder="Breve descripción"></textarea>
-
-      <div class="row end">
-        <button id="save-me" class="btn primary">Guardar</button>
-      </div>
-      <div id="me-status" class="hint"></div>
-
-      <div class="divider"></div>
-      <!-- Un solo texto de ayuda, el JS lo reemplaza pero NO crea un segundo -->
-      <p class="hint" id="help-hint">
-        La configuración del <strong>contacto</strong> aparece como un modal
-        la primera vez que traduces en cada chat, y luego puedes editarla
-        desde la <strong>tuerca (⚙️)</strong>.
+    <div id="auth-view" class="view">
+      <h2 id="auth-title">Inicia sesión</h2>
+      <p id="auth-hint" class="hint">
+        Usa tu correo y token personal para acceder al traductor.
       </p>
-    </section>
+      <form id="auth-form">
+        <label class="lbl" for="auth-email">Correo</label>
+        <input id="auth-email" class="inp" type="email" autocomplete="email" placeholder="tu@correo.com" required />
+
+        <label class="lbl" for="auth-token">Token API personal</label>
+        <textarea id="auth-token" class="inp" rows="3" spellcheck="false" placeholder="sk-..."></textarea>
+
+        <div class="row end">
+          <button id="auth-submit" class="btn primary" type="submit">Guardar y usar token</button>
+        </div>
+        <div id="auth-status" class="hint"></div>
+      </form>
+
+      <div id="auth-saved" class="auth-saved hidden">
+        <div class="lbl" id="saved-title">Personas guardadas</div>
+        <div id="auth-saved-list" class="auth-saved-list"></div>
+      </div>
+    </div>
+
+    <div id="app-view" class="view hidden">
+      <header class="bar">
+        <div class="brand">Machtalk</div>
+        <div class="tabs">
+          <button class="tab active" data-tab="me">Mi perfil</button>
+        </div>
+      </header>
+
+      <section id="me" class="pane active">
+        <div id="session-info" class="session-info">
+          <div id="session-email" class="session-email"></div>
+          <button id="logout-btn" class="link-btn" type="button">Cerrar sesión</button>
+        </div>
+
+        <h3>Tu perfil</h3>
+
+        <label class="lbl" for="native">Idioma nativo</label>
+        <select id="native" class="inp">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+
+        <label class="lbl">País (elige una bandera o “auto”)</label>
+        <div id="country-wrap"></div>
+
+        <label class="lbl">Sobre mí (opcional)</label>
+        <textarea id="about" class="inp" rows="3" placeholder="Breve descripción"></textarea>
+
+        <div class="row end">
+          <button id="save-me" class="btn primary">Guardar</button>
+        </div>
+        <div id="me-status" class="hint"></div>
+
+        <div class="divider"></div>
+        <!-- Un solo texto de ayuda, el JS lo reemplaza pero NO crea un segundo -->
+        <p class="hint" id="help-hint">
+          La configuración del <strong>contacto</strong> aparece como un modal
+          la primera vez que traduces en cada chat, y luego puedes editarla
+          desde la <strong>tuerca (⚙️)</strong>.
+        </p>
+      </section>
+    </div>
   </div>
 
+  <script src="../content/auth-store.js"></script>
   <script src="../content/profile-store.js"></script>
   <script src="popup.js"></script>
 </body>

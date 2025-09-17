@@ -19,6 +19,7 @@
       "js": [
         "content/lang-detector.js",
         "content/helpers.js",
+        "content/auth-store.js",
         
         "content/profile-store.js",
         "content/translate-one-line.js",
