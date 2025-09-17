@@ -71,8 +71,11 @@ test("message listener handles missing composer", async () => {
 
 test("message listener reports translation errors", async () => {
   window.WAT.translation = { translateAuto: () => { throw new Error("fail"); } };
+  const originalError = console.error;
+  console.error = () => {};
   await new Promise((resolve) => {
     listener({ type: "TRANSLATE_CURRENT_MESSAGE" }, {}, (resp) => { responses.push(resp); resolve(); });
   });
+  console.error = originalError;
   assert.equal(responses.at(-1).ok, false);
 });
