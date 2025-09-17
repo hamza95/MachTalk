@@ -1,9 +1,5 @@
 # Legacy Module Audit
 
-| Module | Status | Notes / Next Steps |
-| --- | --- | --- |
-| `content/translate-history.js` | **Legacy logic** | Still handles DOM walking/overlays for history translation. Candidate for migration to a dedicated controller/service pair. |
-| `content/translate-history.js` | **Legacy logic** | Still handles DOM walking/overlays for history translation. Candidate for migration to a dedicated controller/service pair. |
-| `content/lazy-load.js` | **Keep (legacy API)** | Provides lazy loader for `translate-history.js`. Replace once history flow is refactored to use dynamic imports/controllers. |
+Todos los módulos legacy han sido migrados a la arquitectura nueva.
 
-_Last updated: `node --test` suite in place; remove rows when modules are migrated or deleted._
+_Last updated: `node --test` suite in place; remove este archivo si no se necesitan registros adicionales._

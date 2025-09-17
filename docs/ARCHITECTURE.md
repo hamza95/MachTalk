@@ -37,7 +37,7 @@
 | `src/infra/auth` | Auth repository over Chrome storage | `auth-repository.js` |
 | `src/infra/logging` | Structured logger shared by all layers | `logger.js` |
 | `src/infra/runtime` | DI container, lazy loader registry | `container.js`, `register-*.js`, `expose.js` |
-| `src/interface/content` | Controllers bridging services with DOM | `profile/profile-controller.js`, `ui/overlay-controller.js`, `history/history-controller.js`, `listeners/global-hotkeys.js`, `translation-controller.js` |
+| `src/interface/content` | Controllers bridging services with DOM | `profile/profile-controller.js`, `ui/overlay-controller.js`, `ui/gear-controller.js`, `history/history-controller.js`, `history/history-flow.js`, `history/history-flow-controller.js`, `listeners/global-hotkeys.js`, `translation-controller.js`, `commands/message-command-listener.js` |
 | `src/interface/popup` | MVVM-like view models powering popup | `auth-view-model.js`, `profile-view-model.js`, `popup-controller.js`, `translation-controller.js` |
 
 ## Dependency Rules

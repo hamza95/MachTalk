@@ -27,4 +27,11 @@
     const logger = loggerFactory("[WAT/HistoryTranslation]");
     return serviceFactory({ adapter, logger });
   });
+
+  container.register("HistoryFlow", (c) => {
+    const factory = window.WAT_INTERFACE?.createHistoryFlow;
+    if (typeof factory !== "function") throw new Error("createHistoryFlow no disponible");
+    const translationService = c.resolve("HistoryTranslationService");
+    return factory({ translationService });
+  });
 })();

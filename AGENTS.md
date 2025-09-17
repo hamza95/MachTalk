@@ -13,10 +13,10 @@ WhatsApp Web Translator is a Chrome extension that adds an AI‑powered contextu
 
 ## Key Components
 - `background.js` – handles extension commands and messaging.
-- `content/listeners-global.js` – global hotkeys (Ctrl/Cmd+Shift+K/Y) and gear button UI.
-- `content/helpers.js` – DOM utilities for finding and updating the message composer.
-- `content/translator.js` – main translation flow using OpenAI; respects contact profiles and user settings stored in `chrome.storage`.
-- Other `content/` modules provide lazy loading, contact profile storage, translation history, and UI helpers (`ui.js`, `translate-history.js`, etc.).
+- `src/interface/content/listeners/global-hotkeys.js` – global hotkeys (Ctrl/Cmd+Shift+K/Y).
+- `src/interface/content/helpers/composer-helper.js` – utilidades para localizar/actualizar el composer.
+- `src/interface/content/history/history-flow.js` – traduce el historial y controla la UI flotante.
+- `src/interface/content/commands/message-command-listener.js` – puente para `chrome.commands`/mensajes del background.
 - `popup/` – HTML/CSS/JS for settings popup.
 - Legacy or experimental scripts (e.g., `*.safe.js`, `listener-*.js`) may remain for reference but are not always active.
 
@@ -30,7 +30,7 @@ WhatsApp Web Translator is a Chrome extension that adds an AI‑powered contextu
 ## Complex Feature Notes
 - `content/translator.js` depends on `WAT_CONTACT`, `WAT_PROFILE`, and helper modules. Ensure these scripts load before invoking translator functions.
 - Translation requests require a valid OpenAI API key. The key is pulled from `chrome.storage.sync`; a fallback key exists for development.
-- History translation and other advanced flows rely on lazy modules (`lazy-load.js`, `translate-history.js`). Call provided `ensure*` functions before using them.
+- History translation usa `HistoryFlow` (`src/interface/content/history/`). No se requieren módulos lazy.
 
 ## Navigation Guide
 - **Entry points**: `background.js`, `content/content.js`, and `popup/popup.js`.

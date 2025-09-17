@@ -15,14 +15,6 @@
     return event.code === code || key === char;
   }
 
-  async function ensureHistoryModule() {
-    try {
-      await root.WAT_LAZY?.ensureHistoryModule?.();
-    } catch (err) {
-      console.error("[WAT/hotkeys] No se pudo cargar módulo de historial", err);
-    }
-  }
-
   function resolveHelpers() {
     try {
       return root.resolve ? root.resolve("ComposerHelpers") : null;
@@ -32,14 +24,28 @@
     }
   }
 
+  function resolveHistoryFlow() {
+    if (window.WATR_HIST?.startFlow) return window.WATR_HIST;
+    try {
+      if (root.resolve) {
+        const flow = root.resolve("HistoryFlow");
+        window.WATR_HIST = flow;
+        return flow;
+      }
+    } catch (err) {
+      console.error("[WAT/hotkeys] HistoryFlow no disponible", err);
+    }
+    return null;
+  }
+
   function installCtrlK() {
     document.addEventListener("keydown", async (event) => {
       if (!matchCombo(event, "KeyK", "k")) return;
       event.preventDefault();
       event.stopPropagation();
       try {
-        await ensureHistoryModule();
-        const history = window.WATR_HIST;
+        const history = resolveHistoryFlow();
+        if (!history) return;
         if (history?.isRunning?.()) {
           history.stopAll("user-toggle");
           return;

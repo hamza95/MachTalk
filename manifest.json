@@ -3,18 +3,34 @@
   "name": "WhatsApp Web Translator",
   "version": "1.2.3",
   "description": "Translate and replace the WhatsApp Web composer text reliably.",
-  "permissions": ["storage", "activeTab", "scripting", "clipboardRead", "clipboardWrite"],
-  "host_permissions": ["https://web.whatsapp.com/*", "https://api.openai.com/*"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "clipboardRead",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "https://api.openai.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "commands": {
     "translate_current": {
-      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
       "description": "Translate the current WhatsApp composer text"
     }
   },
   "content_scripts": [
     {
-      "matches": ["https://web.whatsapp.com/*"],
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
       "run_at": "document_idle",
       "js": [
         "src/infra/runtime/container.js",
@@ -48,16 +64,21 @@
         "src/interface/content/ui/overlay-controller.js",
         "src/interface/content/ui/gear-controller.js",
         "src/interface/content/history/history-controller.js",
+        "src/interface/content/history/history-flow.js",
+        "src/interface/content/history/history-flow-controller.js",
         "src/interface/content/listeners/global-hotkeys.js",
         "src/interface/content/translation-controller.js",
-        "content/lazy-load.js",
-        "content/translate-history.js",
-        "content/commands-bridge.js",
+        "src/interface/content/commands/message-command-listener.js",
         "content/content.js"
-
       ]
     }
   ],
-  "action": { "default_popup": "popup/popup.html" },
-  "icons": { "16": "icon.png", "48": "icon.png", "128": "icon.png" }
+  "action": {
+    "default_popup": "popup/popup.html"
+  },
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  }
 }
