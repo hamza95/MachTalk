@@ -44,6 +44,7 @@
         "src/bootstrap/expose.js",
         "src/interface/content/profile/profile-controller.js",
         "src/interface/content/ui/overlay-controller.js",
+        "src/interface/content/ui/gear-controller.js",
         "src/interface/content/history/history-controller.js",
         "src/interface/content/listeners/global-hotkeys.js",
         "src/interface/content/translation-controller.js",
