@@ -43,4 +43,15 @@
       return window.WAT_STORAGE?.createStorageRepository;
     }, { singleton: false });
   }
+
+  if (!container.has("LangDetector") && window.WAT_SHARED?.createLangDetector) {
+    container.register("LangDetector", () => window.WAT_SHARED.createLangDetector());
+  }
+
+  if (!container.has("ComposerHelpers") && window.WAT_INTERFACE?.createComposerHelpers) {
+    container.register("ComposerHelpers", (c) => {
+      const detector = c.resolve("LangDetector");
+      return window.WAT_INTERFACE.createComposerHelpers({ langDetector: detector });
+    });
+  }
 })();

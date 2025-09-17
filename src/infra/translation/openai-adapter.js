@@ -34,12 +34,14 @@
 
   function detectLang(text) {
     const str = String(text || "");
-    const detector = window.WAT_LD?.detect;
-    if (typeof detector === "function") {
-      try {
-        const res = detector(str);
+    try {
+      const detector = window.WAT?.resolve ? window.WAT.resolve("LangDetector") : null;
+      if (detector?.detect) {
+        const res = detector.detect(str);
         if (res?.lang) return res.lang;
-      } catch {}
+      }
+    } catch (err) {
+      console.warn("[WAT/openai-adapter] LangDetector no disponible", err);
     }
     if (ES_CHARS.test(str)) return "es";
     if (/\b(the|and|you|your|is|are|to|for|of|with|will|would|could|should|i|i'm|don't)\b/i.test(str)) return "en";

@@ -22,6 +22,7 @@
         "src/shared/events/event-bus.js",
         "src/infra/storage/storage-driver.js",
         "src/infra/storage/storage-repository.js",
+        "src/shared/lang/detector.js",
         "src/domain/auth/api-token.js",
         "src/domain/auth/user-account.js",
         "src/domain/auth/errors.js",
@@ -33,6 +34,7 @@
         "src/infra/profile/profile-repository.js",
         "src/app/profile/profile-events.js",
         "src/app/profile/profile-service.js",
+        "src/interface/content/helpers/composer-helper.js",
         "src/domain/translation/translation-intent.js",
         "src/infra/translation/openai-adapter.js",
         "src/app/translation/translation-service.js",
@@ -49,14 +51,7 @@
         "src/interface/content/listeners/global-hotkeys.js",
         "src/interface/content/translation-controller.js",
         "content/lazy-load.js",
-        "content/lang-detector.js",
-        "content/helpers.js",
-        "content/translate-one-line.js",
-        "content/translator.js",
         "content/translate-history.js",
-        
-        "content/ui.js",
-        "content/listeners-global.js",
         "content/commands-bridge.js",
         "content/content.js"
 

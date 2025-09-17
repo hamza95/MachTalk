@@ -22,7 +22,7 @@
 - **Ctrl+K** → Translate selection or full message.
 
 ## ⚙️ Configuration
-- Change the AI model in `fetchTranslation()`.
+- Ajusta el modelo desde `TranslationService` (ver `src/infra/translation/openai-adapter.js`).
 - Customize overlay and button styles via embedded CSS.
 
 ## 🛠️ Built With

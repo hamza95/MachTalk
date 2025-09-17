@@ -8,8 +8,17 @@
   const MIN_BOTTOM = 64;
   const MAX_BOTTOM = 320;
 
+  function resolveHelpers() {
+    try {
+      return root.resolve ? root.resolve("ComposerHelpers") : null;
+    } catch (err) {
+      console.error("[WAT/gear] ComposerHelpers no disponible", err);
+      return null;
+    }
+  }
+
   function chatIsOpen() {
-    const helpers = root.WAT_HELPERS || window.WAT_HELPERS || {};
+    const helpers = resolveHelpers() || {};
     const composer = helpers.findComposer?.();
     return !!composer;
   }

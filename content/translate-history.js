@@ -133,9 +133,21 @@
     removeUi();
   }
 
-  async function translatePreserve(text, t, ctx) {
-    if (typeof window.fetchTranslationPreserveLines === "function")
-      return await window.fetchTranslationPreserveLines(text, t, ctx);
+  async function translatePreserve(text, targetLang, hints) {
+    const translationApi = window.WAT?.translation?.history;
+    if (translationApi?.translatePreserveLines) {
+      return await translationApi.translatePreserveLines(text, targetLang, hints);
+    }
+    try {
+      if (window.WAT?.resolve) {
+        const svc = window.WAT.resolve("HistoryTranslationService");
+        if (svc?.translatePreserveLines) {
+          return await svc.translatePreserveLines({ text, targetLang, hints });
+        }
+      }
+    } catch (err) {
+      console.warn(TAG, "translatePreserve fallback", err);
+    }
     return text;
   }
 

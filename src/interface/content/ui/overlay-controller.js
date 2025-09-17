@@ -6,6 +6,15 @@
   const ID_WRAP = "translator-overlay";
   const ID_LOADING = "loading-overlay";
 
+  function resolveHelpers() {
+    try {
+      return root.resolve ? root.resolve("ComposerHelpers") : null;
+    } catch (err) {
+      console.error("[WAT/overlay] ComposerHelpers no disponible", err);
+      return null;
+    }
+  }
+
   async function getUiLang() {
     try {
       const profile = await root.WAT_PROFILE?.getUserProfile?.();
@@ -119,7 +128,8 @@
   }
 
   async function showTranslationOverlay(original, rawOutput) {
-    const { replaceComposerText, focusComposer } = window.WAT_HELPERS || {};
+    const helpers = resolveHelpers() || {};
+    const { replaceComposerText, focusComposer } = helpers;
     document.getElementById(ID_WRAP)?.remove();
     removeLoadingOverlay();
 
@@ -190,7 +200,13 @@
       moreBtn.style.cursor = "default";
       moreBtn.textContent = `${STR.loading} ⏳`;
       try {
-        const moreRaw = await window.fetchTranslationMore?.(original);
+        let translationSvc = root.translation;
+        if ((!translationSvc || !translationSvc.translateExtended) && root.resolve) {
+          try { translationSvc = root.resolve("TranslationService"); }
+          catch (err) { console.error("[WAT/overlay] TranslationService no disponible", err); }
+        }
+        if (!translationSvc?.translateExtended) throw new Error("TranslationService no disponible");
+        const moreRaw = await translationSvc.translateExtended({ text: original });
         const moreItems = parseOptions(moreRaw).slice(0, 2);
         moreItems.forEach((item) => renderOption(list, item, async (chosen) => {
           await replaceComposerText?.(chosen);

@@ -21,23 +21,34 @@
         // Onboarding por chat si falta ANTES de traducir el composer
         await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing: true });
 
-        const { findComposer, getComposerText } = window.WAT_HELPERS || {};
-        const ce = findComposer && findComposer();
+        const helpers = (() => {
+          try {
+            return window.WAT?.resolve ? window.WAT.resolve("ComposerHelpers") : null;
+          } catch (err) {
+            console.error("[cmd] ComposerHelpers no disponible", err);
+            return null;
+          }
+        })() || {};
+        const ce = helpers.findComposer?.();
         if (!ce) { alert("⚠️ No se encontró el input de WhatsApp."); return sendResponse?.({ ok: false }); }
 
-        const text = getComposerText ? getComposerText(ce).trim() : (ce.innerText || "").trim();
+        const text = helpers.getComposerText ? helpers.getComposerText(ce).trim() : (ce.innerText || "").trim();
         if (!text) { alert("⚠️ No message to translate."); return sendResponse?.({ ok: false }); }
 
         showLoadingOverlay();
         let tr;
         try {
-          const service = window.WAT?.translation;
+          let service = window.WAT?.translation;
+          if ((!service || !service.translateAuto) && window.WAT?.resolve) {
+            try { service = window.WAT.resolve("TranslationService"); }
+            catch (err) { console.error("[cmd] TranslationService no disponible", err); }
+          }
           if (service?.translateAuto) {
             tr = await service.translateAuto({ text });
           } else if (service?.translate) {
             tr = await service.translate({ text });
           } else {
-            tr = await fetchTranslation(text); // autodirección + perfil por chat
+            throw new Error("TranslationService no disponible");
           }
         } catch (e) {
           removeLoadingOverlay();

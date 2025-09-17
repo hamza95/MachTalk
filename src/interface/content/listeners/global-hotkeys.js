@@ -23,6 +23,15 @@
     }
   }
 
+  function resolveHelpers() {
+    try {
+      return root.resolve ? root.resolve("ComposerHelpers") : null;
+    } catch (err) {
+      console.error("[WAT/hotkeys] ComposerHelpers no disponible", err);
+      return null;
+    }
+  }
+
   function installCtrlK() {
     document.addEventListener("keydown", async (event) => {
       if (!matchCombo(event, "KeyK", "k")) return;
@@ -54,7 +63,7 @@
       const ui = root.ui || {};
       try {
         await root.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing: true });
-        const helpers = root.WAT_HELPERS || window.WAT_HELPERS || {};
+        const helpers = resolveHelpers() || {};
         const composer = helpers.findComposer?.();
         if (!composer) {
           alert("⚠️ No se encontró el input de WhatsApp.");
