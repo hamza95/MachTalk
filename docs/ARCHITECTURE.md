@@ -1,82 +1,93 @@
-# Architecture Blueprint
+# Architecture Overview
 
-## Design Goals
-- **Maintainability:** isolate responsibilities so modules can evolve with minimal side-effects.
-- **SOLID compliance:** favor abstractions, composition, and inversion of dependencies.
-- **Testability:** expose pure services where possible, leaving DOM and Chrome APIs to thin adapters.
-- **Extensibility:** make room for future providers (e.g., different LLM vendors, auth backends).
-- **Incremental migration:** allow coexistence with legacy scripts until each feature is ported.
+This extension follows a layered architecture that separates pure domain logic, application services, wiring/infrastructure, and presentation controllers. Dependency inversion is enforced everywhere: higher layers resolve services through the runtime container instead of importing globals.
 
-## Layered Layout
 ```
-┌───────────────────────────┐
-│ Presentation (UI Shells)  │  popup/, content/ui, listeners
-├───────────────────────────┤
-│ Application Services      │  src/app/* (controllers, use cases)
-├───────────────────────────┤
-│ Domain                    │  src/domain/* (entities, value objects, policies)
-├───────────────────────────┤
-│ Infrastructure Adapters   │  src/infra/* (Chrome APIs, storage, HTTP, logging)
-└───────────────────────────┘
+┌──────────────────────────────────────────────────┐
+│ Presentation (content controllers, popup VM)     │   src/interface/*
+├──────────────────────────────────────────────────┤
+│ Application Services (use cases, orchestration)  │   src/app/*
+├──────────────────────────────────────────────────┤
+│ Domain (entities, value objects, policies)       │   src/domain/*
+├──────────────────────────────────────────────────┤
+│ Infrastructure (adapters, storage, logging)      │   src/infra/*
+└──────────────────────────────────────────────────┘
 ```
-- **Presentation** consumes application services only through dependency injection.
-- **Application Services** coordinate domain objects, emit events, and call infrastructure through ports.
-- **Domain** holds pure logic: translation intents, auth credentials, throttling rules, etc.
-- **Infrastructure** implements ports (storage, OpenAI client, auth gateway), registered in a container.
 
-## Module Map
-| Area | Responsibilities | Current Modules |
-| --- | --- | --- |
-| `src/domain/translation` | Translation intent, language normalization | `translation-intent.js` |
-| `src/domain/auth` | User identity, token value object, auth errors | `user-account.js`, `api-token.js`, `errors.js` |
-| `src/app/translation` | Use cases for composer/history translation | `translation-service.js`, `history-translation-service.js` |
-| `src/app/auth` | Sign-in, switch user, revoke token, auth events | `auth-service.js`, `auth-events.js` |
-| `src/shared/events` | Central event bus contracts | `event-bus.js` |
-| `src/infra/storage` | Chrome storage adapters, schema validation | `storage-driver.js`, `storage-repository.js` |
-| `src/infra/translation` | OpenAI chat adapter, future providers | `openai-adapter.js` |
-| `src/infra/auth` | Auth repository over Chrome storage | `auth-repository.js` |
-| `src/infra/logging` | Structured logger shared by all layers | `logger.js` |
-| `src/infra/runtime` | DI container, lazy loader registry | `container.js`, `register-*.js`, `expose.js` |
-| `src/interface/content` | Controllers bridging services with DOM | `profile/profile-controller.js`, `ui/overlay-controller.js`, `ui/gear-controller.js`, `history/history-controller.js`, `history/history-flow.js`, `history/history-flow-controller.js`, `listeners/global-hotkeys.js`, `translation-controller.js`, `commands/message-command-listener.js` |
-| `src/interface/popup` | MVVM-like view models powering popup | `auth-view-model.js`, `profile-view-model.js`, `popup-controller.js`, `translation-controller.js` |
+## Layers in Detail
 
-## Dependency Rules
-1. Domain depends on nothing.
-2. Application depends on domain abstractions only.
-3. Infrastructure depends on application/domain (implements their ports), but never the other way around.
-4. Presentation depends only on application ports and shared utilities (logger/event bus interfaces).
-5. Cross-layer communication happens via interfaces (TypeScript style signatures expressed in JSDoc for now).
+### Domain (`src/domain`)
+Pure functions/value objects with no external dependencies.
+- `auth/`: `createApiToken`, `createUserAccount`, error helpers.
+- `translation/`: translation intent builders.
+- `profile/`: user/contact profile entities.
 
-## Dependency Injection Strategy
-- Provide a lightweight `Container` in `src/infra/runtime/container.js`.
-- Register factories for each port implementation in `src/bootstrap/index.js`.
-- UI entry-points (`content/content.js`, `popup/popup.js`, `background.js`) request services from the container.
-- Allow lazy modules to call `resolve("TranslationService")` instead of touching globals.
+### Application (`src/app`)
+Use cases operating on domain primitives, emitting domain events, consuming infrastructure ports.
+- `auth/`: `auth-service`, `auth-events`.
+- `translation/`: `translation-service`, `history-translation-service`.
+- `profile/`: `profile-service`, `profile-events`.
+- Shared: event bus utilities.
 
-## File & Naming Conventions
-- All new modules use ES modules (`export`/`import`) under `src/`.
-- Presentation layer still runs in MV3 without bundlers by using build step (future). For now we will expose globals via adapter entrypoints (see Migration section).
-- Use prefix `create` or `build` for factory functions, `use` for use-case invokers.
-- Domain classes/functions reside in singular-named files (e.g., `translation-intent.js`).
+### Infrastructure (`src/infra`)
+Adapters that bind browser APIs or third-party services to the application layer.
+- `storage/`: wrapper around `chrome.storage` (drivers + repositories).
+- `translation/`: OpenAI chat adapter.
+- `auth/`: storage-backed token repository.
+- `logging/`: timestamped console logger.
+- `runtime/`: DI container + bootstrap registration files.
+- `profile/`: repository accessing local storage.
 
-## Migration Strategy
-1. **Bootstrap alongside legacy code:** `bootstrap/global-adapter.js` exposes the DI container on `window.WAT`. Existing scripts can gradually consume new services.
-2. **Subsystem by subsystem:** migrate auth (popup + storage), then translation, then background messaging.
-3. **Compatibility shims:** while legacy translator lives, wrap it as an infrastructure adapter implementing the new port so both UIs function.
-4. **Progress tracking:** mark migrated features in this document; once complete, deprecate old IIFEs.
+### Presentation (`src/interface`)
+Controllers/view models that bridge DOM events with application services via the container.
 
-## Immediate Tasks
-- Scaffold `src/` directory structure with placeholder modules and shared interfaces.
-- Introduce `Logger`, `EventBus`, and `Container` primitives.
-- Rewrite auth and translation flows on top of the new layers, keeping UI controllers thin.
-- Update docs/tests as each subsystem moves over.
+#### Content (`src/interface/content`)
+- `helpers/composer-helper.js`: DOM helpers to locate/update the WhatsApp composer. Registered as `ComposerHelpers`.
+- `ui/overlay-controller.js`: in-chat suggestion overlay.
+- `ui/gear-controller.js`: floating gear button (contact editor).
+- `history/history-controller.js`: exposes `HistoryTranslationService` on the legacy namespace.
+- `history/history-flow.js`: main history translation loop (scan bubbles, render controls).
+- `history/history-flow-controller.js`: resolves `HistoryFlow` and assigns `window.WATR_HIST`.
+- `listeners/global-hotkeys.js`: hotkeys for Ctrl/Cmd+Shift+K/Y; resolves services lazily.
+- `translation-controller.js`: binds translation service to legacy globals.
+- `commands/message-command-listener.js`: listens to `chrome.runtime.onMessage` and invokes `TranslationService`.
 
-## Testing Guidance
-- Domain and application layers should have Jest-style unit tests (to be added alongside files when tooling is ready).
-- Infrastructure adapters must be stub-friendly; export factory functions to aid mocking.
-- Presentation code remains integration-tested manually until we add automated harnesses.
+#### Popup (`src/interface/popup`)
+- `auth-view-model.js`: MVVM for auth screen.
+- `profile-view-model.js`: MVVM for profile screen.
+- `popup-controller.js`: DOM bindings to view models.
+- `translation-controller.js`: ensures popup shares translation services if needed.
 
-## Open Questions
-- Packaging ES modules for MV3 without bundler: likely a simple Rollup/Vite build; pending decision.
-- Multi-model support: design domain objects so translation provider can swap easily.
-- Offline caching strategy: to be revisited after initial migration.
+### Shared Utilities (`src/shared`)
+- `events/event-bus.js`: simple publish/subscribe implementation.
+- `lang/detector.js`: language detector service (Spanish vs English heuristics).
+
+### Bootstrap (`src/bootstrap`)
+Registers services/adapters in the container:
+- `register-core.js`: logger, event bus, storage repositories, lang detector, composer helpers.
+- `register-auth.js`: auth repository/service.
+- `register-profile.js`: profile repository/service.
+- `register-translation.js`: translation adapter/service, history translation service, history flow.
+- `expose.js`: exposes the container and `WAT.resolve` on the global namespace for compatibility.
+
+## Runtime Flow
+1. `manifest.json` loads the runtime + bootstrap scripts first.
+2. Each bootstrap module registers services (auth, profile, translation, history flow).
+3. Presentation controllers resolve services via `WAT.resolve("ServiceName")`.
+4. High-level entry points (`popup/popup.js`, `content/content.js`, `background.js`) are thin shims that call the appropriate bootstrap functions or controllers.
+
+## Testing Strategy
+- Unit tests run with `node --test` (see `tests/`). Coverage includes domain entities, application services, popup view models, command listener, and history controller.
+- DOM-centric controllers should be exercised via tests that stub the container and browser APIs (see `message-command-listener.test.js`).
+- Run `npm test` before shipping changes.
+
+## Legacy Compatibility
+All former `content/*.js` IIFEs have been either migrated to `src/interface` or removed. No global shims remain except the thin compatibility overlays (`translation-controller`, `history-controller`, etc.) for legacy consumers.
+
+## Adding New Features
+1. Extend domain/application first.
+2. Register new services in the relevant `register-*.js` file.
+3. Create controllers/view models under `src/interface/...` to bridge the DOM.
+4. Update manifest to load the new controllers.
+5. Add unit tests near the module (e.g., `tests/feature-name.test.js`).
+

@@ -1,47 +1,28 @@
 # AGENTS
 
 ## Project Objective
-WhatsApp Web Translator is a Chrome extension that adds an AI‑powered contextual translator to WhatsApp Web. It leverages OpenAI’s chat completions API to provide inline translations and alternatives for messages.
+WhatsApp Web Translator adds an AI-powered contextual translator to WhatsApp Web. It leverages OpenAI Chat Completions to translate the composer text, suggest alternatives, and keep conversation context up to date.
 
-## Architecture
-- The extension is migrating to a layered, SOLID-friendly structure described in `docs/ARCHITECTURE.md`.
-- **Presentation layer** (content scripts, popup, background) consumes application services exposed via a shared container.
-- **Application layer** orchestrates use cases (translation, auth, history) and emits domain events.
-- **Domain layer** hosts entities/value objects for chats, profiles, and tokens.
-- **Infrastructure layer** adapts Chrome storage, OpenAI, and future backends to the domain ports.
-- Legacy `content/` IIFEs permanecen durante la migración; nuevo código vive en `src/` siguiendo el blueprint. Auth, profile, history y translation ya se resuelven a través del contenedor (`window.WAT.resolve("AuthService"|"ProfileService"|"HistoryTranslationService"|"TranslationService")`). El popup usa view models (`src/interface/popup/`) para enlazar DOM ↔ servicios. Hotkeys y UI de traducción ya fueron migrados; se eliminaron los antiguos `listeners-input.js` y `listener-translate-current.js`.
+## Architecture Summary
+- Architecture diagram and full layer description live in `docs/ARCHITECTURE.md`.
+- All code under `src/` follows a four-layer structure (domain → application → infrastructure → presentation) and is resolved through the runtime container (`window.WAT.resolve(...)`).
+- Legacy `content/` IIFEs were eliminated; only shims (e.g. `content/content.js`) remain for logging or compatibility.
 
-## Key Components
-- `background.js` – handles extension commands and messaging.
-- `src/interface/content/listeners/global-hotkeys.js` – global hotkeys (Ctrl/Cmd+Shift+K/Y).
-- `src/interface/content/helpers/composer-helper.js` – utilidades para localizar/actualizar el composer.
-- `src/interface/content/history/history-flow.js` – traduce el historial y controla la UI flotante.
-- `src/interface/content/commands/message-command-listener.js` – puente para `chrome.commands`/mensajes del background.
-- `popup/` – HTML/CSS/JS for settings popup.
-- Legacy or experimental scripts (e.g., `*.safe.js`, `listener-*.js`) may remain for reference but are not always active.
+### Key Services
+- `TranslationService` + `HistoryTranslationService`: orchestrate composer/history translation using the OpenAI adapter.
+- `AuthService`, `ProfileService`: manage user tokens and contact profiles via storage repositories.
+- `ComposerHelpers`, `LangDetector`: shared utilities registered in the container.
 
-## Conventions & Patterns
-- Vanilla JavaScript with `"use strict"`.
-- 2‑space indentation, semicolons, and double quotes.
-- Modules wrapped in IIFEs; expose only required functions on `window.WAT_*` objects.
-- Use `async/await` with `try/catch`; log with clear tags like `[WAT/...].`
-- When touching the WhatsApp DOM, always null-check elements and keep operations idempotent to minimize flicker.
+### Presentation Controllers
+- Content: `ui/overlay-controller.js`, `ui/gear-controller.js`, `history/history-flow.js`, `listeners/global-hotkeys.js`, `commands/message-command-listener.js`, `profile/profile-controller.js`, etc.
+- Popup: `auth-view-model.js`, `profile-view-model.js`, `popup-controller.js`.
 
-## Complex Feature Notes
-- `content/translator.js` depends on `WAT_CONTACT`, `WAT_PROFILE`, and helper modules. Ensure these scripts load before invoking translator functions.
-- Translation requests require a valid OpenAI API key. The key is pulled from `chrome.storage.sync`; a fallback key exists for development.
-- History translation usa `HistoryFlow` (`src/interface/content/history/`). No se requieren módulos lazy.
-
-## Navigation Guide
-- **Entry points**: `background.js`, `content/content.js`, and `popup/popup.js`.
-- **Core logic**: `content/` directory – translator, helpers, profile store, UI, and listeners.
-- **Configuration & assets**: `manifest.json`, `icon.png`, `popup/`.
-- **Tests**: none currently. Future test files should live beside the code they verify.
+## Testing
+- Unit tests run with `node --test`. Execute `npm test` after changes.
+- Coverage includes domain/auth/translation services, popup view models, history flow/controller, and command listener.
 
 ## Workflow
-1. Follow the conventions above when adding or modifying code.
-2. Run available checks:
-   - `npm test` (if a `package.json` with tests exists).
-   - `npm run lint` (if defined).
-3. Manually test by loading the unpacked extension in Chrome.
-4. Commit using clear, concise messages.
+1. Coding style: strict mode, 2-space indent, semicolons, `async/await` with `try/catch`, logging with `[WAT/...]` tags.
+2. Add new features using the DI container (`window.WAT.resolve`). Register services in `src/bootstrap/...`.
+3. Update documentation (architecture + AGENTS) when introducing new modules.
+4. Run `npm test` before submitting.
