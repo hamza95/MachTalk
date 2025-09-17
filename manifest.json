@@ -51,7 +51,6 @@
         "content/lazy-load.js",
         "content/lang-detector.js",
         "content/helpers.js",
-        "content/profile-store.js",
         "content/translate-one-line.js",
         "content/translator.js",
         "content/translate-history.js",
