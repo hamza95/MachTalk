@@ -19,15 +19,6 @@
     const ATTR_LANG = "data-watr-lang";
     const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
-    async function targetLang() {
-      try {
-        const profile = await window.WAT_PROFILE?.getUserProfile?.();
-        return String(profile?.native_lang || profile?.lang || "es").toLowerCase().startsWith("en") ? "en" : "es";
-      } catch {
-        return "en";
-      }
-    }
-
     async function buildCtx() {
       try {
         const contact = await window.WAT_CONTACT?.getForActiveChat?.() || {};
@@ -169,34 +160,34 @@
       removeUi();
     }
 
-    async function translatePreserve(text, targetLang, hints) {
+    async function translatePreserve(text, hints) {
       try {
-        return await translationService.translatePreserveLines(text, targetLang, hints);
+        return await translationService.translatePreserveLines(text, undefined, hints);
       } catch (err) {
         console.warn(TAG, "translatePreserve fallback", err);
         return text;
       }
     }
 
-    async function processBubble(bubble, lang, hints) {
+    async function processBubble(bubble, hints) {
       const container = findTextContainer(bubble);
       if (!container) return;
       const mark = container.getAttribute(ATTR_LANG);
-      if (mark === lang) return;
+      if (mark === "translated") return;
 
       const raw = readText(bubble);
       if (!raw) return;
 
       try {
-        const translated = await translatePreserve(raw, lang, hints);
+        const translated = await translatePreserve(raw, hints);
         if (!running || abortCtl.signal.aborted) return;
-        replaceText(bubble, translated, lang);
+        replaceText(bubble, translated, "translated");
       } catch (err) {
         console.warn(TAG, "translate error", err);
       }
     }
 
-    async function workerLoop(lang, hints) {
+    async function workerLoop(hints) {
       running = true;
       ensureUi();
       let lastHeader = document.querySelector("header")?.innerText || "";
@@ -205,7 +196,7 @@
       const mo = new MutationObserver(async () => {
         if (!running || paused) return;
         const lastIn = lastIncomingBubble();
-        if (lastIn) await processBubble(lastIn, lang, hints);
+        if (lastIn) await processBubble(lastIn, hints);
       });
       mo.observe(convRoot, { childList: true, subtree: true });
 
@@ -224,12 +215,12 @@
 
           for (const bubble of visibleBubbles()) {
             if (!running || abortCtl.signal.aborted) break;
-            await processBubble(bubble, lang, hints);
+            await processBubble(bubble, hints);
             await sleep(40);
           }
 
           const lastIn = lastIncomingBubble();
-          if (lastIn) await processBubble(lastIn, lang, hints);
+          if (lastIn) await processBubble(lastIn, hints);
 
           await sleep(220);
         }
@@ -243,9 +234,8 @@
       await revertAll();
       await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing: true });
 
-      const lang = await targetLang();
       const hints = await buildCtx();
-      console.log(TAG, "start → target:", lang, hints);
+      console.log(TAG, "start → hints:", hints);
 
       const onVis = () => {
         paused = document.hidden;
@@ -253,7 +243,7 @@
       document.addEventListener("visibilitychange", onVis);
 
       try {
-        await workerLoop(lang, hints);
+        await workerLoop(hints);
       } finally {
         document.removeEventListener("visibilitychange", onVis);
       }
