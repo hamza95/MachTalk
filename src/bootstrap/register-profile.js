@@ -10,7 +10,7 @@
     return createRepo({
       driver: drivers.local,
       namespace: "WATR_USER_PROFILE_V1",
-      defaults: { native_lang: "es", lang: "es", country: "auto", about: "" }
+      defaults: { native_lang: "en", lang: "en", country: "auto", about: "" }
     });
   });
 

@@ -14,14 +14,25 @@
   const STR = {
     es: {
       authTitle: "Inicia sesión",
-      authHint: "Usa tu correo y token personal para acceder al traductor.",
+      signupTitle: "Crear cuenta",
+      authHint: "Inicia sesión con tu correo y contraseña para acceder al traductor.",
+      signupHint: "Crea una cuenta para acceder al traductor.",
       authEmail: "Correo",
       authEmailPh: "tu@correo.com",
+      authPassword: "Contraseña",
+      authPasswordPh: "Ingresa tu contraseña",
       authToken: "Token API personal",
       authTokenPh: "sk-...",
+      authConfirmPassword: "Confirmar contraseña",
+      authConfirmPasswordPh: "Repite tu contraseña",
+      authDisplayName: "Nombre (opcional)",
+      authDisplayNamePh: "Tu nombre",
       authSubmit: "Guardar y usar token",
+      signupSubmit: "Crear cuenta",
       authSaving: "Guardando token…",
+      signupSaving: "Creando cuenta…",
       authSaved: "✓ Token guardado",
+      signupSaved: "✓ Cuenta creada",
       authError: "Error",
       authIncomplete: "Datos incompletos",
       savedTitle: "Personas guardadas",
@@ -29,18 +40,31 @@
       savedDelete: "Eliminar",
       savedDeleteAsk: "¿Eliminar esta persona?",
       logout: "Cerrar sesión",
-      sessionPrefix: "Sesión"
+      sessionPrefix: "Sesión",
+      loginTab: "Iniciar sesión",
+      signupTab: "Registrarse"
     },
     en: {
       authTitle: "Sign in",
-      authHint: "Use your email and personal token to access the translator.",
+      signupTitle: "Create account",
+      authHint: "Sign in with your email and password to access the translator.",
+      signupHint: "Create an account to access the translator.",
       authEmail: "Email",
       authEmailPh: "you@email.com",
+      authPassword: "Password",
+      authPasswordPh: "Enter your password",
       authToken: "Personal API token",
       authTokenPh: "sk-...",
+      authConfirmPassword: "Confirm password",
+      authConfirmPasswordPh: "Repeat your password",
+      authDisplayName: "Name (optional)",
+      authDisplayNamePh: "Your name",
       authSubmit: "Save and use token",
+      signupSubmit: "Create account",
       authSaving: "Saving token…",
+      signupSaving: "Creating account…",
       authSaved: "✓ Token saved",
+      signupSaved: "✓ Account created",
       authError: "Error",
       authIncomplete: "Missing information",
       savedTitle: "Saved people",
@@ -48,7 +72,9 @@
       savedDelete: "Delete",
       savedDeleteAsk: "Remove this person?",
       logout: "Log out",
-      sessionPrefix: "Signed in"
+      sessionPrefix: "Signed in",
+      loginTab: "Sign in",
+      signupTab: "Sign up"
     }
   };
 
@@ -74,8 +100,8 @@
 
     const listeners = new Set();
     let state = {
-      lang: "es",
-      strings: STR.es,
+      lang: "en",
+      strings: STR.en,
       active: null,
       accounts: []
     };
@@ -83,15 +109,17 @@
     const demoCfg = { ...DEFAULT_DEMO_AUTH, ...(demoAuth || {}) };
 
     function getStrings(lang) {
-      return STR[lang] || STR.es;
+      return STR[lang] || STR.en;
     }
 
     async function computeLang() {
       try {
-        return await profileService.currentUiLang();
+        const profileLang = await profileService.currentUiLang();
+        // Force English as default if no language is set or if it's Spanish
+        return profileLang || "en";
       } catch (err) {
-        logger.warn("No se pudo determinar idioma de UI", err);
-        return state.lang;
+        logger.warn("Could not determine UI language", err);
+        return "en"; // Always default to English
       }
     }
 
@@ -154,9 +182,41 @@
       return { usedDemo };
     }
 
-    async function signOut() {
-      await authService.signOut();
+    async function signUp({ email, password, displayName, confirmPassword } = {}) {
+      const id = normalizeEmail(email);
+      if (!id) {
+        const err = new Error("EMAIL_REQUIRED");
+        err.code = "EMAIL_REQUIRED";
+        throw err;
+      }
+      
+      await authService.signUp({ email: id, password, displayName, confirmPassword });
       await refresh();
+    }
+
+    async function signInWithPassword({ email, password } = {}) {
+      const id = normalizeEmail(email);
+      if (!id) {
+        const err = new Error("EMAIL_REQUIRED");
+        err.code = "EMAIL_REQUIRED";
+        throw err;
+      }
+      
+      await authService.signInWithPassword({ email: id, password });
+      await refresh();
+    }
+
+    async function signOut() {
+      logger.info("[WAT/AuthVM] SignOut called");
+      try {
+        await authService.signOut();
+        logger.info("[WAT/AuthVM] AuthService signOut completed");
+        await refresh();
+        logger.info("[WAT/AuthVM] Refresh completed after signOut");
+      } catch (err) {
+        logger.error("[WAT/AuthVM] SignOut failed", err);
+        throw err;
+      }
     }
 
     async function switchAccount(email) {
@@ -167,6 +227,10 @@
     async function deleteAccount(email) {
       await authService.deleteAccount(email);
       await refresh();
+    }
+
+    async function getActiveAccount() {
+      return await authService.getActiveAccount();
     }
 
     function onChange(cb) {
@@ -185,9 +249,12 @@
       getState: () => state,
       refresh,
       signIn,
+      signUp,
+      signInWithPassword,
       signOut,
       switchAccount,
       deleteAccount,
+      getActiveAccount,
       onChange,
       stringsForLang: getStrings
     };

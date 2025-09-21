@@ -7,7 +7,7 @@
     return String(email || "").trim().toLowerCase();
   }
 
-  function createUserAccount({ email, displayName, token, createdAt, updatedAt }) {
+  function createUserAccount({ email, displayName, token, password, createdAt, updatedAt }) {
     const id = normalizeEmail(email);
     if (!id) {
       const err = new Error("Correo inválido");
@@ -28,6 +28,7 @@
       email: id,
       displayName: name,
       token,
+      password,
       createdAt: created,
       updatedAt: updated,
       maskToken: () => (token.masked || ""),
@@ -36,6 +37,7 @@
         email: id,
         displayName: name,
         token: token.toString(),
+        password: password ? "[HIDDEN]" : undefined,
         createdAt: created,
         updatedAt: updated
       })

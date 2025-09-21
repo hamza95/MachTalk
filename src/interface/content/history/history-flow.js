@@ -22,7 +22,7 @@
     async function targetLang() {
       try {
         const profile = await window.WAT_PROFILE?.getUserProfile?.();
-        return String(profile?.native_lang || profile?.lang || "es").toLowerCase().startsWith("en") ? "en" : "es";
+        return String(profile?.native_lang || profile?.lang || "en").toLowerCase().startsWith("en") ? "en" : "es";
       } catch {
         return "en";
       }

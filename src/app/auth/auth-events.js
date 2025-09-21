@@ -5,6 +5,7 @@
 
   const AUTH_EVENTS = {
     SIGNED_IN: "auth:signed-in",
+    SIGNED_UP: "auth:signed-up",
     SIGNED_OUT: "auth:signed-out",
     ACCOUNT_SWITCHED: "auth:account-switched",
     ACCOUNT_DELETED: "auth:account-deleted"

@@ -41,7 +41,7 @@
     }
 
     function resolveUiLang(profile) {
-      const lang = String(profile?.lang || profile?.native_lang || "es").toLowerCase();
+      const lang = String(profile?.lang || profile?.native_lang || "en").toLowerCase();
       return lang.startsWith("en") ? "en" : "es";
     }
 

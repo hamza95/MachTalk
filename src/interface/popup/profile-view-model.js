@@ -21,8 +21,8 @@
     if (!entity) return { native_lang: "", lang: "", country: "auto", about: "" };
     if (typeof entity.toJSON === "function") return entity.toJSON();
     return {
-      native_lang: entity.native_lang || entity.lang || "es",
-      lang: entity.lang || entity.native_lang || "es",
+      native_lang: entity.native_lang || entity.lang || "en",
+      lang: entity.lang || entity.native_lang || "en",
       country: entity.country || "auto",
       about: entity.about || ""
     };
@@ -40,7 +40,7 @@
 
     const listeners = new Set();
     let state = {
-      lang: "es",
+      lang: "en",
       strings: {},
       profile: toPlain(null)
     };

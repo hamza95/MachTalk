@@ -19,10 +19,24 @@
     const authView = $("#auth-view");
     const appView = $("#app-view");
     const authForm = $("#auth-form");
+    const signupForm = $("#signup-form");
     const authEmail = $("#auth-email");
-    const authToken = $("#auth-token");
+    const authPassword = $("#auth-password");
     const authStatus = $("#auth-status");
     const authSubmit = $("#auth-submit");
+    const apiToken = $("#api-token");
+    const saveTokenBtn = $("#save-token");
+    const tokenStatus = $("#token-status");
+    const signupEmail = $("#signup-email");
+    const signupPassword = $("#signup-password");
+    const signupConfirmPassword = $("#signup-confirm-password");
+    const signupDisplayName = $("#signup-display-name");
+    const signupStatus = $("#signup-status");
+    const signupSubmit = $("#signup-submit");
+    const loginTab = $("#login-tab");
+    const signupTab = $("#signup-tab");
+    const authTitle = $("#auth-title");
+    const authHint = $("#auth-hint");
     const savedBlock = $("#auth-saved");
     const savedList = $("#auth-saved-list");
     const logoutBtn = $("#logout-btn");
@@ -49,6 +63,36 @@
       } else {
         authStatus.removeAttribute("style");
       }
+    }
+
+    function setSignupStatus(text, color = "#666") {
+      if (!signupStatus) return;
+      signupStatus.textContent = text || "";
+      if (text) {
+        signupStatus.style.color = color;
+      } else {
+        signupStatus.removeAttribute("style");
+      }
+    }
+
+    function switchToLogin() {
+      if (loginTab) loginTab.classList.add("active");
+      if (signupTab) signupTab.classList.remove("active");
+      if (authForm) authForm.classList.add("active");
+      if (signupForm) signupForm.classList.remove("active");
+      if (authTitle) authTitle.textContent = latestAuthState.strings.authTitle;
+      if (authHint) authHint.textContent = latestAuthState.strings.authHint;
+      authEmail?.focus();
+    }
+
+    function switchToSignup() {
+      if (loginTab) loginTab.classList.remove("active");
+      if (signupTab) signupTab.classList.add("active");
+      if (authForm) authForm.classList.remove("active");
+      if (signupForm) signupForm.classList.add("active");
+      if (authTitle) authTitle.textContent = latestAuthState.strings.signupTitle;
+      if (authHint) authHint.textContent = latestAuthState.strings.signupHint;
+      signupEmail?.focus();
     }
 
     function showAuthView() {
@@ -112,17 +156,46 @@
       latestAuthState = state;
       const strings = state.strings;
 
+      // Update labels and placeholders
       if (authEmailLbl) authEmailLbl.textContent = strings.authEmail;
-      if (authTokenLbl) authTokenLbl.textContent = strings.authToken;
+      const authPasswordLbl = document.querySelector('label[for="auth-password"]');
+      if (authPasswordLbl) authPasswordLbl.textContent = strings.authPassword;
       if (savedTitle) savedTitle.textContent = strings.savedTitle;
       if (authEmail) authEmail.placeholder = strings.authEmailPh;
-      if (authToken) authToken.placeholder = strings.authTokenPh;
-      if (authSubmit) authSubmit.textContent = strings.authSubmit;
+      if (authPassword) authPassword.placeholder = strings.authPasswordPh;
+      if (authSubmit) authSubmit.textContent = "Sign In";
       if (logoutBtn) logoutBtn.textContent = strings.logout;
-      const authTitle = $("#auth-title");
-      const authHint = $("#auth-hint");
-      if (authTitle) authTitle.textContent = strings.authTitle;
-      if (authHint) authHint.textContent = strings.authHint;
+      
+      // Update tab buttons
+      if (loginTab) loginTab.textContent = strings.loginTab;
+      if (signupTab) signupTab.textContent = strings.signupTab;
+      
+      // Update signup form elements
+      const signupEmailLbl = document.querySelector('label[for="signup-email"]');
+      const signupPasswordLbl = document.querySelector('label[for="signup-password"]');
+      const signupConfirmPasswordLbl = document.querySelector('label[for="signup-confirm-password"]');
+      const signupDisplayNameLbl = document.querySelector('label[for="signup-display-name"]');
+      
+      if (signupEmailLbl) signupEmailLbl.textContent = strings.authEmail;
+      if (signupPasswordLbl) signupPasswordLbl.textContent = strings.authPassword;
+      if (signupConfirmPasswordLbl) signupConfirmPasswordLbl.textContent = strings.authConfirmPassword;
+      if (signupDisplayNameLbl) signupDisplayNameLbl.textContent = strings.authDisplayName;
+      
+      if (signupEmail) signupEmail.placeholder = strings.authEmailPh;
+      if (signupPassword) signupPassword.placeholder = strings.authPasswordPh;
+      if (signupConfirmPassword) signupConfirmPassword.placeholder = strings.authConfirmPasswordPh;
+      if (signupDisplayName) signupDisplayName.placeholder = strings.authDisplayNamePh;
+      if (signupSubmit) signupSubmit.textContent = strings.signupSubmit;
+      
+      // Update title and hint based on current mode
+      if (authTitle) {
+        const isSignupMode = signupTab?.classList.contains("active");
+        authTitle.textContent = isSignupMode ? strings.signupTitle : strings.authTitle;
+      }
+      if (authHint) {
+        const isSignupMode = signupTab?.classList.contains("active");
+        authHint.textContent = isSignupMode ? strings.signupHint : strings.authHint;
+      }
 
       if (state.active) {
         showAppView();
@@ -181,7 +254,7 @@
 
       if (saveProfileBtn) saveProfileBtn.textContent = strings.save || "";
 
-      if (nativeSelect) nativeSelect.value = profile.native_lang || profile.lang || "es";
+      if (nativeSelect) nativeSelect.value = profile.native_lang || profile.lang || "en";
       countrySelEl = mountFlagSelect(profile.country || "auto");
       if (aboutInput) {
         aboutInput.value = profile.about || "";
@@ -200,22 +273,31 @@
       const state = latestAuthState;
       const strings = state.strings;
       const email = (authEmail?.value || "").trim();
-      if (!email) {
+      const password = (authPassword?.value || "").trim();
+      
+      if (!email || !password) {
         setAuthStatus(`${strings.authError}: ${strings.authIncomplete}`, "#b00020");
         return;
       }
-      setAuthStatus(strings.authSaving, "#666");
+      
+      setAuthStatus("Signing in...", "#666");
       if (authSubmit) authSubmit.disabled = true;
+      
       try {
-        const token = (authToken?.value || "").trim();
-        await authVM.signIn({ email, token, allowDemo: true });
-        setAuthStatus(strings.authSaved, "#0f7b18");
-        if (authToken) authToken.value = "";
+        await authVM.signInWithPassword({ email, password });
+        setAuthStatus("✓ Signed in successfully", "#0f7b18");
+        // Clear form
+        if (authEmail) authEmail.value = "";
+        if (authPassword) authPassword.value = "";
       } catch (err) {
         const code = err?.code;
         let message;
-        if (code === "EMAIL_REQUIRED" || code === "TOKEN_REQUIRED" || code === "TOKEN_INVALID") {
+        if (code === "EMAIL_REQUIRED" || code === "PASSWORD_REQUIRED") {
           message = strings.authIncomplete;
+        } else if (code === "USER_NOT_FOUND") {
+          message = "User not found";
+        } else if (code === "INVALID_PASSWORD") {
+          message = "Invalid password";
         } else {
           message = err?.message || code || String(err);
         }
@@ -225,9 +307,110 @@
       }
     }
 
+    async function handleSignup(event) {
+      event.preventDefault();
+      const state = latestAuthState;
+      const strings = state.strings;
+      const email = (signupEmail?.value || "").trim();
+      const password = (signupPassword?.value || "").trim();
+      const confirmPassword = (signupConfirmPassword?.value || "").trim();
+      const displayName = (signupDisplayName?.value || "").trim();
+      
+      if (!email || !password || !confirmPassword) {
+        setSignupStatus(`${strings.authError}: ${strings.authIncomplete}`, "#b00020");
+        return;
+      }
+      
+      setSignupStatus(strings.signupSaving, "#666");
+      if (signupSubmit) signupSubmit.disabled = true;
+      
+      try {
+        await authVM.signUp({ email, password, displayName, confirmPassword });
+        setSignupStatus(strings.signupSaved, "#0f7b18");
+        // Clear form
+        if (signupEmail) signupEmail.value = "";
+        if (signupPassword) signupPassword.value = "";
+        if (signupConfirmPassword) signupConfirmPassword.value = "";
+        if (signupDisplayName) signupDisplayName.value = "";
+        // Switch to login tab
+        switchToLogin();
+      } catch (err) {
+        const code = err?.code;
+        let message;
+        if (code === "EMAIL_REQUIRED" || code === "PASSWORD_REQUIRED" || code === "PASSWORDS_MISMATCH") {
+          message = strings.authIncomplete;
+        } else if (code === "USER_EXISTS") {
+          message = "User already exists";
+        } else if (code === "PASSWORD_TOO_SHORT") {
+          message = "Password too short";
+        } else if (code === "PASSWORD_NO_LETTER" || code === "PASSWORD_NO_NUMBER") {
+          message = "Password must contain letters and numbers";
+        } else {
+          message = err?.message || code || String(err);
+        }
+        setSignupStatus(`${strings.authError}: ${message}`, "#b00020");
+      } finally {
+        if (signupSubmit) signupSubmit.disabled = false;
+      }
+    }
+
+    async function handleSaveToken() {
+      if (!saveTokenBtn) return;
+      const token = (apiToken?.value || "").trim();
+      
+      if (!token) {
+        setTokenStatus("Please enter a valid API token", "#b00020");
+        return;
+      }
+      
+      const btn = saveTokenBtn;
+      const status = tokenStatus;
+      const orig = btn.textContent;
+      
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      
+      try {
+        // Update the current account with the new token
+        const currentAccount = await authVM.getActiveAccount();
+        if (currentAccount) {
+          await authVM.signIn({ 
+            email: currentAccount.email, 
+            token: token, 
+            displayName: currentAccount.displayName 
+          });
+          setTokenStatus("✓ Token saved successfully", "#0f7b18");
+          if (apiToken) apiToken.value = "";
+        } else {
+          setTokenStatus("Error: No active account", "#b00020");
+        }
+      } catch (err) {
+        setTokenStatus(`Error: ${err?.message || err}`, "#b00020");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }
+
+    function setTokenStatus(text, color = "#666") {
+      if (!tokenStatus) return;
+      tokenStatus.textContent = text || "";
+      if (text) {
+        tokenStatus.style.color = color;
+      } else {
+        tokenStatus.removeAttribute("style");
+      }
+    }
+
     async function handleLogout() {
-      await authVM.signOut();
-      authEmail?.focus();
+      console.log("[WAT/popup] Logout button clicked");
+      try {
+        await authVM.signOut();
+        console.log("[WAT/popup] Logout successful");
+        authEmail?.focus();
+      } catch (err) {
+        console.error("[WAT/popup] Logout failed", err);
+      }
     }
 
     async function handleProfileSave() {
@@ -280,6 +463,10 @@
     profileVM.refresh().catch((err) => console.error(err));
 
     authForm?.addEventListener("submit", handleLogin);
+    signupForm?.addEventListener("submit", handleSignup);
+    loginTab?.addEventListener("click", switchToLogin);
+    signupTab?.addEventListener("click", switchToSignup);
+    saveTokenBtn?.addEventListener("click", handleSaveToken);
     logoutBtn?.addEventListener("click", handleLogout);
     saveProfileBtn?.addEventListener("click", handleProfileSave);
     nativeSelect?.addEventListener("change", () => {

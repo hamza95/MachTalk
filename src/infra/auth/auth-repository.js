@@ -42,18 +42,20 @@
         email: entry.email,
         displayName: entry.displayName,
         token: createApiToken(entry.token),
+        password: entry.password,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt
       });
     }
 
-    async function upsertAccount({ email, displayName, token }) {
+    async function upsertAccount({ email, displayName, token, password }) {
       const state = await readState();
-      const account = createUserAccount({ email, displayName, token: createApiToken(token) });
+      const account = createUserAccount({ email, displayName, token: createApiToken(token), password });
       state.users[account.id] = {
         email: account.email,
         displayName: account.displayName,
         token: account.token.toString(),
+        password: password,
         createdAt: account.createdAt,
         updatedAt: Date.now()
       };
@@ -86,6 +88,14 @@
     async function setCurrentAccount(email) {
       const state = await readState();
       const id = email ? (window.WAT_DOMAIN_AUTH?.normalizeEmail ? window.WAT_DOMAIN_AUTH.normalizeEmail(email) : String(email || "").trim().toLowerCase()) : null;
+      
+      log.info("[WAT/auth-repo] setCurrentAccount", { 
+        email, 
+        id, 
+        hasUser: id ? !!state.users[id] : false,
+        availableUsers: Object.keys(state.users)
+      });
+      
       if (id && !state.users[id]) throw new Error("Usuario no encontrado");
       state.currentUserId = id;
       await writeState(state);

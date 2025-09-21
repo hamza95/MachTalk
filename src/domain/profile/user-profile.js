@@ -3,7 +3,7 @@
 
   const ns = window.WAT_DOMAIN_PROFILE || (window.WAT_DOMAIN_PROFILE = {});
 
-  const DEFAULT_LANG = "es";
+  const DEFAULT_LANG = "en";
 
   function normalize(value, fallback = "") {
     return (value === undefined || value === null) ? fallback : String(value).trim();

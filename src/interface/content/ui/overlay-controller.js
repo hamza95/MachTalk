@@ -18,10 +18,10 @@
   async function getUiLang() {
     try {
       const profile = await root.WAT_PROFILE?.getUserProfile?.();
-      const lang = (profile?.lang || profile?.native_lang || "es").toLowerCase();
+      const lang = (profile?.lang || profile?.native_lang || "en").toLowerCase();
       return lang.startsWith("en") ? "en" : "es";
     } catch {
-      return "es";
+      return "en";
     }
   }
 
