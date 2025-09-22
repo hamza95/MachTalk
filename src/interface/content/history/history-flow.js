@@ -242,6 +242,7 @@
     }
 
     async function processBubble(bubble, hints) {
+      if (!isIncoming(bubble)) return;
       const container = findTextContainer(bubble);
       if (!container) return;
       const mark = container.getAttribute(ATTR_LANG);
@@ -288,12 +289,14 @@
           for (const bubble of visibleBubbles()) {
             if (!running || abortCtl.signal.aborted) break;
             await processBubble(bubble, hints);
+            if (!running || abortCtl.signal.aborted) break;
             await sleep(40);
           }
 
           const lastIn = lastIncomingBubble();
           if (lastIn) await processBubble(lastIn, hints);
 
+          if (!running || abortCtl.signal.aborted) break;
           await sleep(220);
         }
       } finally {

@@ -340,7 +340,15 @@
     row.append(cancel, save);
     card.appendChild(row);
 
-    cancel.onclick = () => wrap.remove();
+    let settlePromise = () => {};
+    const closeModal = () => {
+      if (wrap.isConnected) wrap.remove();
+    };
+
+    cancel.onclick = () => {
+      closeModal();
+      settlePromise(false);
+    };
 
     save.onclick = async () => {
       save.disabled = true;
@@ -355,7 +363,8 @@
       try {
         await service.setContactProfile(chatKey, data);
         save.textContent = t(lang, "saved");
-        setTimeout(() => wrap.remove(), 800);
+        setTimeout(() => closeModal(), 800);
+        settlePromise(true);
       } catch (err) {
         console.error("[WAT/profile-controller] Error guardando contacto", err);
       } finally {
@@ -368,7 +377,12 @@
 
     document.body.appendChild(wrap);
     return new Promise((resolve) => {
-      save.addEventListener("click", () => resolve(true), { once: true });
+      let settled = false;
+      settlePromise = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(Boolean(value));
+      };
     });
   }
 
