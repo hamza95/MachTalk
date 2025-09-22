@@ -2,6 +2,7 @@
   "use strict";
 
   const ns = window.WAT_INTERFACE || (window.WAT_INTERFACE = {});
+  const root = window.WAT || (window.WAT = {});
 
   function createHistoryFlow({ translationService }) {
     if (!translationService) throw new Error("[WAT/history-flow] translationService requerido");
@@ -19,25 +20,86 @@
     const ATTR_LANG = "data-watr-lang";
     const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
-    async function targetLang() {
+    async function fetchUserProfile() {
       try {
-        const profile = await window.WAT_PROFILE?.getUserProfile?.();
-        return String(profile?.native_lang || profile?.lang || "en").toLowerCase().startsWith("en") ? "en" : "es";
-      } catch {
-        return "en";
+        if (window.WAT_PROFILE?.getUserProfile) {
+          const profile = await window.WAT_PROFILE.getUserProfile();
+          if (profile) return profile;
+        }
+      } catch (err) {
+        console.warn("[WATR/hist] Perfil por WAT_PROFILE falló", err);
       }
+
+      try {
+        if (root.resolve) {
+          const service = root.resolve("ProfileService");
+          if (service?.getUserProfile) {
+            const entity = await service.getUserProfile();
+            if (entity) {
+              return typeof entity.toJSON === "function" ? entity.toJSON() : entity;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[WATR/hist] Perfil por ProfileService falló", err);
+      }
+
+      try {
+        if (root.resolve) {
+          const repo = root.resolve("UserProfileStorage");
+          if (repo?.read) {
+            const stored = await repo.read();
+            if (stored) return stored;
+          }
+        }
+      } catch (err) {
+        console.warn("[WATR/hist] Perfil por storage falló", err);
+      }
+
+      try {
+        const KEY = "WAT_SETTINGS";
+        if (chrome?.storage?.sync?.get) {
+          const data = await new Promise((resolve) => {
+            try {
+              chrome.storage.sync.get(KEY, (res) => resolve(res?.[KEY] || {}));
+            } catch {
+              resolve({});
+            }
+          });
+          if (data && (data.nativeLang || data.userLang || data.targetLang)) {
+            return {
+              native_lang: data.nativeLang || data.userLang || data.targetLang,
+              lang: data.nativeLang || data.userLang || data.targetLang,
+              country: data.userCountry || data.country || "auto",
+              about: ""
+            };
+          }
+        }
+      } catch (err) {
+        console.warn("[WATR/hist] Perfil por sync falló", err);
+      }
+
+      return {};
+    }
+
+    function normalizeLang(code) {
+      const value = String(code || "").trim().toLowerCase();
+      if (!value || value === "auto") return "";
+      return value;
     }
 
     async function buildCtx() {
       try {
         const contact = await window.WAT_CONTACT?.getForActiveChat?.() || {};
-        const user = await window.WAT_PROFILE?.getUserProfile?.() || {};
+        const user = await fetchUserProfile() || {};
+        const preferredLang = normalizeLang(user.native_lang || user.lang) || "";
         return {
           contactLang: (contact.lang || "").toLowerCase(),
           contactCountry: (contact.country || "auto").toUpperCase(),
           relation: contact.relation || "",
           notes: contact.notes || "",
-          userCountry: (user.country || "auto").toUpperCase()
+          userCountry: ((user.country || contact.userCountry || "auto")).toUpperCase(),
+          userLang: preferredLang || ""
         };
       } catch {
         return {};
@@ -169,8 +231,9 @@
       removeUi();
     }
 
-    async function translatePreserve(text, targetLang, hints) {
+    async function translatePreserve(text, hints) {
       try {
+        const targetLang = normalizeLang(hints?.userLang) || undefined;
         return await translationService.translatePreserveLines(text, targetLang, hints);
       } catch (err) {
         console.warn(TAG, "translatePreserve fallback", err);
@@ -178,25 +241,26 @@
       }
     }
 
-    async function processBubble(bubble, lang, hints) {
+    async function processBubble(bubble, hints) {
+      if (!isIncoming(bubble)) return;
       const container = findTextContainer(bubble);
       if (!container) return;
       const mark = container.getAttribute(ATTR_LANG);
-      if (mark === lang) return;
+      if (mark === "translated") return;
 
       const raw = readText(bubble);
       if (!raw) return;
 
       try {
-        const translated = await translatePreserve(raw, lang, hints);
+        const translated = await translatePreserve(raw, hints);
         if (!running || abortCtl.signal.aborted) return;
-        replaceText(bubble, translated, lang);
+        replaceText(bubble, translated, "translated");
       } catch (err) {
         console.warn(TAG, "translate error", err);
       }
     }
 
-    async function workerLoop(lang, hints) {
+    async function workerLoop(hints) {
       running = true;
       ensureUi();
       let lastHeader = document.querySelector("header")?.innerText || "";
@@ -205,7 +269,7 @@
       const mo = new MutationObserver(async () => {
         if (!running || paused) return;
         const lastIn = lastIncomingBubble();
-        if (lastIn) await processBubble(lastIn, lang, hints);
+        if (lastIn) await processBubble(lastIn, hints);
       });
       mo.observe(convRoot, { childList: true, subtree: true });
 
@@ -224,13 +288,15 @@
 
           for (const bubble of visibleBubbles()) {
             if (!running || abortCtl.signal.aborted) break;
-            await processBubble(bubble, lang, hints);
+            await processBubble(bubble, hints);
+            if (!running || abortCtl.signal.aborted) break;
             await sleep(40);
           }
 
           const lastIn = lastIncomingBubble();
-          if (lastIn) await processBubble(lastIn, lang, hints);
+          if (lastIn) await processBubble(lastIn, hints);
 
+          if (!running || abortCtl.signal.aborted) break;
           await sleep(220);
         }
       } finally {
@@ -243,9 +309,8 @@
       await revertAll();
       await window.WAT_CONTACT?.ensureForActiveChat?.({ forceIfMissing: true });
 
-      const lang = await targetLang();
       const hints = await buildCtx();
-      console.log(TAG, "start → target:", lang, hints);
+      console.log(TAG, "start → hints:", hints);
 
       const onVis = () => {
         paused = document.hidden;
@@ -253,7 +318,7 @@
       document.addEventListener("visibilitychange", onVis);
 
       try {
-        await workerLoop(lang, hints);
+        await workerLoop(hints);
       } finally {
         document.removeEventListener("visibilitychange", onVis);
       }

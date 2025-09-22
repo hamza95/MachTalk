@@ -337,37 +337,54 @@ ${input}
   function createOpenAIAdapter({ logger, authService }) {
     const log = logger || console;
 
-    async function loadSettings() {
-      const readSync = () => new Promise((resolve) => {
-        try {
-          chrome.storage.sync.get(WAT_SETTINGS_KEY, (res) => {
-            resolve(res?.[WAT_SETTINGS_KEY] || {});
-          });
+  async function loadSettings() {
+    const readSync = () => new Promise((resolve) => {
+      try {
+        chrome.storage.sync.get(WAT_SETTINGS_KEY, (res) => {
+          resolve(res?.[WAT_SETTINGS_KEY] || {});
+        });
         } catch {
           resolve({});
         }
       });
 
-      const [stored, account] = await Promise.all([
-        readSync(),
-        (async () => {
-          try {
-            if (!authService) return null;
-            return await authService.getActiveAccount();
-          } catch (err) {
-            log.error("[WAT/openai-adapter] Error obteniendo cuenta activa", err);
-            return null;
-          }
-        })()
-      ]);
+    const [stored, account, profile, contact] = await Promise.all([
+      readSync(),
+      (async () => {
+        try {
+          if (!authService) return null;
+          return await authService.getActiveAccount();
+        } catch (err) {
+          log.error("[WAT/openai-adapter] Error obteniendo cuenta activa", err);
+          return null;
+        }
+      })(),
+      (async () => {
+        try {
+          return await window.WAT_PROFILE?.getUserProfile?.();
+        } catch {
+          return null;
+        }
+      })(),
+      (async () => {
+        try {
+          return await window.WAT_CONTACT?.getForActiveChat?.();
+        } catch {
+          return null;
+        }
+      })()
+    ]);
 
-      const token = account?.token?.toString?.() || account?.token || stored.apiKey || "";
+    const token = account?.token?.toString?.() || account?.token || stored.apiKey || "";
+    const resolvedTarget = stored.targetLang && stored.targetLang !== "auto"
+      ? stored.targetLang
+      : (contact?.lang || profile?.native_lang || profile?.lang || "auto");
 
-      return {
-        model: stored.model || DEFAULTS.model,
-        suggestions: clamp(+stored.suggestions || DEFAULTS.suggestions, 1, 3),
-        explanationsLang: (stored.explanationsLang || DEFAULTS.explanationsLang).toLowerCase(),
-        targetLang: (stored.targetLang || DEFAULTS.targetLang).toLowerCase(),
+    return {
+      model: stored.model || DEFAULTS.model,
+      suggestions: clamp(+stored.suggestions || DEFAULTS.suggestions, 1, 3),
+      explanationsLang: (stored.explanationsLang || DEFAULTS.explanationsLang).toLowerCase(),
+      targetLang: resolvedTarget === "auto" ? "auto" : String(resolvedTarget || DEFAULTS.targetLang).toLowerCase(),
         timeoutMs: stored.timeoutMs || DEFAULTS.timeoutMs,
         maxInputLen: stored.maxInputLen || DEFAULTS.maxInputLen,
         autoDirection: stored.autoDirection !== false,
@@ -379,8 +396,17 @@ ${input}
 
     async function decideTargetLang(settings, contact, sourceText, explicitTarget) {
       if (explicitTarget) return String(explicitTarget).toLowerCase();
-      if (contact?.lang) return String(contact.lang).toLowerCase();
-      if (settings.targetLang) return String(settings.targetLang).toLowerCase();
+
+      if (settings.autoDirection !== false) {
+        if (contact?.lang) return String(contact.lang).toLowerCase();
+        const src = detectLang(sourceText);
+        return src === "es" ? "en" : "es";
+      }
+
+      if (settings.targetLang && settings.targetLang !== "auto") {
+        return String(settings.targetLang).toLowerCase();
+      }
+
       const src = detectLang(sourceText);
       return src === "es" ? "en" : "es";
     }

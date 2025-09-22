@@ -31,8 +31,21 @@
 
     const sessionCache = loadSessionCache();
 
+    function serializeHints(hints) {
+      if (!hints) return "";
+      if (typeof hints === "string") return hints;
+      if (typeof hints !== "object") return String(hints);
+      try {
+        const keys = Object.keys(hints).sort();
+        return JSON.stringify(hints, keys);
+      } catch (err) {
+        log.warn("[WAT/history-service] No se pudo serializar hints", err);
+        return String(hints);
+      }
+    }
+
     function cacheKey({ text, targetLang, mode, hints }) {
-      return `${mode || "one"}::${targetLang || "auto"}::${hints || ""}::${text}`;
+      return `${mode || "one"}::${targetLang || "auto"}::${serializeHints(hints)}::${text}`;
     }
 
     async function translate({ text, targetLang, mode, hints }) {
