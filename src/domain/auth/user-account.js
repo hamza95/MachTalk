@@ -32,15 +32,20 @@
       createdAt: created,
       updatedAt: updated,
       maskToken: () => (token.masked || ""),
-      toJSON: () => ({
-        id,
-        email: id,
-        displayName: name,
-        token: token.toString(),
-        password: password ? "[HIDDEN]" : undefined,
-        createdAt: created,
-        updatedAt: updated
-      })
+      toJSON: () => {
+        const json = {
+          id,
+          email: id,
+          displayName: name,
+          token: token.toString(),
+          createdAt: created,
+          updatedAt: updated
+        };
+        if (password) {
+          json.password = "[HIDDEN]";
+        }
+        return json;
+      }
     });
   }
 

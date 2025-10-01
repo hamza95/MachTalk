@@ -2,7 +2,7 @@
 module.exports = {
   // MongoDB Configuration
   mongodb: {
-    uri: process.env.MONGODB_URI || 'mongodb+srv://hamzaazmat619:1234ABCD@webtranslatorcluster.dxspjtq.mongodb.net/?retryWrites=true&w=majority&appName=WebTranslatorCluster',
+    uri: process.env.MONGODB_URI || 'mongodb+srv://hamzaazmat619_db_user:EHbTxnXhKVZG0Pnx@cluster0.gjubylu.mongodb.net/',
     database: 'whatsapp_translator',
     collection: 'users'
   },

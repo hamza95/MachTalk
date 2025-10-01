@@ -1,7 +1,7 @@
 // Test script to verify user signup and MongoDB storage
 const { MongoClient } = require('mongodb');
 
-const MONGODB_URI = 'mongodb+srv://hamzaazmat619:1234ABCD@webtranslatorcluster.dxspjtq.mongodb.net/?retryWrites=true&w=majority&appName=WebTranslatorCluster';
+const MONGODB_URI = 'mongodb+srv://hamzaazmat619_db_user:EHbTxnXhKVZG0Pnx@cluster0.gjubylu.mongodb.net/';
 const DATABASE_NAME = 'whatsapp_translator';
 const COLLECTION_NAME = 'users';
 

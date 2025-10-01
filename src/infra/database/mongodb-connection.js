@@ -4,7 +4,7 @@
   const ns = window.WAT_INFRA_DATABASE || (window.WAT_INFRA_DATABASE = {});
 
   function createMongoDBConnection({ 
-    connectionString = "mongodb+srv://hamzaazmat619:1234ABCD@webtranslatorcluster.dxspjtq.mongodb.net/?retryWrites=true&w=majority&appName=WebTranslatorCluster",
+    connectionString = "mongodb+srv://hamzaazmat619_db_user:EHbTxnXhKVZG0Pnx@cluster0.gjubylu.mongodb.net/",
     logger 
   } = {}) {
     const log = logger || console;

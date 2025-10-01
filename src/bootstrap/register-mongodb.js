@@ -11,7 +11,7 @@
     const logger = loggerFactory("[WAT/MongoDBConnection]");
     
     return connectionFactory({
-      connectionString: process.env.MONGODB_URI || "mongodb+srv://hamzaazmat619:1234ABCD@webtranslatorcluster.dxspjtq.mongodb.net/?retryWrites=true&w=majority&appName=WebTranslatorCluster",
+      connectionString: process.env.MONGODB_URI || "mongodb+srv://hamzaazmat619_db_user:EHbTxnXhKVZG0Pnx@cluster0.gjubylu.mongodb.net/",
       logger
     });
   });
