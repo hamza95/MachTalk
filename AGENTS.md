@@ -1,46 +1,28 @@
 # AGENTS
 
 ## Project Objective
-WhatsApp Web Translator is a Chrome extension that adds an AI‑powered contextual translator to WhatsApp Web. It leverages OpenAI’s chat completions API to provide inline translations and alternatives for messages.
+WhatsApp Web Translator adds an AI-powered contextual translator to WhatsApp Web. It leverages OpenAI Chat Completions to translate the composer text, suggest alternatives, and keep conversation context up to date.
 
-## Architecture
-- **Chrome Extension layout** with `manifest.json` defining background, content, and popup scripts.
-- **Background script** (`background.js`) listens for keyboard shortcuts through `chrome.commands` and relays actions to the active tab.
-- **Content scripts** in `content/` are modular IIFEs. Each module exposes features via `window.WAT_*` namespaces (e.g., `WAT_HELPERS`, `WAT_CONTACT`). Modules interact with the WhatsApp DOM, provide UI overlays, and call the translator.
-- **Popup** (`popup/`) manages settings such as the OpenAI API key.
-- No bundler is used; scripts are loaded individually and communicate through shared globals.
+## Architecture Summary
+- Architecture diagram and full layer description live in `docs/ARCHITECTURE.md`.
+- All code under `src/` follows a four-layer structure (domain → application → infrastructure → presentation) and is resolved through the runtime container (`window.WAT.resolve(...)`).
+- Legacy `content/` IIFEs were eliminated; only shims (e.g. `content/content.js`) remain for logging or compatibility.
 
-## Key Components
-- `background.js` – handles extension commands and messaging.
-- `content/listeners-global.js` – global hotkeys (Ctrl/Cmd+Shift+K/Y) and gear button UI.
-- `content/helpers.js` – DOM utilities for finding and updating the message composer.
-- `content/translator.js` – main translation flow using OpenAI; respects contact profiles and user settings stored in `chrome.storage`.
-- Other `content/` modules provide lazy loading, contact profile storage, translation history, and UI helpers (`ui.js`, `translate-history.js`, etc.).
-- `popup/` – HTML/CSS/JS for settings popup.
-- Legacy or experimental scripts (e.g., `*.safe.js`, `listener-*.js`) may remain for reference but are not always active.
+### Key Services
+- `TranslationService` + `HistoryTranslationService`: orchestrate composer/history translation using the OpenAI adapter.
+- `AuthService`, `ProfileService`: manage user tokens and contact profiles via storage repositories.
+- `ComposerHelpers`, `LangDetector`: shared utilities registered in the container.
 
-## Conventions & Patterns
-- Vanilla JavaScript with `"use strict"`.
-- 2‑space indentation, semicolons, and double quotes.
-- Modules wrapped in IIFEs; expose only required functions on `window.WAT_*` objects.
-- Use `async/await` with `try/catch`; log with clear tags like `[WAT/...].`
-- When touching the WhatsApp DOM, always null-check elements and keep operations idempotent to minimize flicker.
+### Presentation Controllers
+- Content: `ui/overlay-controller.js`, `ui/gear-controller.js`, `history/history-flow.js`, `listeners/global-hotkeys.js`, `commands/message-command-listener.js`, `profile/profile-controller.js`, etc.
+- Popup: `auth-view-model.js`, `profile-view-model.js`, `popup-controller.js`.
 
-## Complex Feature Notes
-- `content/translator.js` depends on `WAT_CONTACT`, `WAT_PROFILE`, and helper modules. Ensure these scripts load before invoking translator functions.
-- Translation requests require a valid OpenAI API key. The key is pulled from `chrome.storage.sync`; a fallback key exists for development.
-- History translation and other advanced flows rely on lazy modules (`lazy-load.js`, `translate-history.js`). Call provided `ensure*` functions before using them.
-
-## Navigation Guide
-- **Entry points**: `background.js`, `content/content.js`, and `popup/popup.js`.
-- **Core logic**: `content/` directory – translator, helpers, profile store, UI, and listeners.
-- **Configuration & assets**: `manifest.json`, `icon.png`, `popup/`.
-- **Tests**: none currently. Future test files should live beside the code they verify.
+## Testing
+- Unit tests run with `node --test`. Execute `npm test` after changes.
+- Coverage includes domain/auth/translation services, popup view models, history flow/controller, and command listener.
 
 ## Workflow
-1. Follow the conventions above when adding or modifying code.
-2. Run available checks:
-   - `npm test` (if a `package.json` with tests exists).
-   - `npm run lint` (if defined).
-3. Manually test by loading the unpacked extension in Chrome.
-4. Commit using clear, concise messages.
+1. Coding style: strict mode, 2-space indent, semicolons, `async/await` with `try/catch`, logging with `[WAT/...]` tags.
+2. Add new features using the DI container (`window.WAT.resolve`). Register services in `src/bootstrap/...`.
+3. Update documentation (architecture + AGENTS) when introducing new modules.
+4. Run `npm test` before submitting.

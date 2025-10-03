@@ -8,43 +8,149 @@
 </head>
 <body>
   <div class="wrap">
-    <header class="bar">
-      <div class="brand">Machtalk</div>
-      <div class="tabs">
-        <button class="tab active" data-tab="me">Mi perfil</button>
+    <div id="auth-view" class="view">
+      <div class="auth-header">
+        <h2 id="auth-title">Sign in</h2>
+        <div class="auth-toggle">
+          <button id="login-tab" class="tab-btn active" data-mode="login">Sign in</button>
+          <button id="signup-tab" class="tab-btn" data-mode="signup">Sign up</button>
+        </div>
       </div>
-    </header>
-
-    <section id="me" class="pane active">
-      <h3>Tu perfil</h3>
-
-      <label class="lbl" for="native">Idioma nativo</label>
-      <select id="native" class="inp">
-        <option value="es">Español</option>
-        <option value="en">English</option>
-      </select>
-
-      <label class="lbl">País (elige una bandera o “auto”)</label>
-      <div id="country-wrap"></div>
-
-      <label class="lbl">Sobre mí (opcional)</label>
-      <textarea id="about" class="inp" rows="3" placeholder="Breve descripción"></textarea>
-
-      <div class="row end">
-        <button id="save-me" class="btn primary">Guardar</button>
-      </div>
-      <div id="me-status" class="hint"></div>
-
-      <div class="divider"></div>
-      <!-- Un solo texto de ayuda, el JS lo reemplaza pero NO crea un segundo -->
-      <p class="hint" id="help-hint">
-        La configuración del <strong>contacto</strong> aparece como un modal
-        la primera vez que traduces en cada chat, y luego puedes editarla
-        desde la <strong>tuerca (⚙️)</strong>.
+      
+      <p id="auth-hint" class="hint">
+        Sign in with your email and password to access the translator.
       </p>
-    </section>
+      
+      <!-- Login Form -->
+      <form id="auth-form" class="auth-form active">
+        <label class="lbl" for="auth-email">Email</label>
+        <input id="auth-email" class="inp" type="email" autocomplete="email" placeholder="you@email.com" required />
+
+        <label class="lbl" for="auth-password">Password</label>
+        <input id="auth-password" class="inp" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+
+        <div class="row end">
+          <button id="auth-submit" class="btn primary" type="submit">Sign In</button>
+        </div>
+        <div id="auth-status" class="hint"></div>
+      </form>
+
+      <!-- Signup Form -->
+      <form id="signup-form" class="auth-form">
+        <label class="lbl" for="signup-email">Email</label>
+        <input id="signup-email" class="inp" type="email" autocomplete="email" placeholder="you@email.com" required />
+
+        <label class="lbl" for="signup-password">Password</label>
+        <input id="signup-password" class="inp" type="password" autocomplete="new-password" placeholder="Minimum 8 characters" required />
+
+        <label class="lbl" for="signup-confirm-password">Confirm password</label>
+        <input id="signup-confirm-password" class="inp" type="password" autocomplete="new-password" placeholder="Repeat your password" required />
+
+        <label class="lbl" for="signup-display-name">Name (optional)</label>
+        <input id="signup-display-name" class="inp" type="text" autocomplete="name" placeholder="Your name" />
+
+        <div class="row end">
+          <button id="signup-submit" class="btn primary" type="submit">Create account</button>
+        </div>
+        <div id="signup-status" class="hint"></div>
+      </form>
+
+      <div id="auth-saved" class="auth-saved hidden">
+        <div class="lbl" id="saved-title">Saved people</div>
+        <div id="auth-saved-list" class="auth-saved-list"></div>
+      </div>
+    </div>
+
+    <div id="app-view" class="view hidden">
+      <header class="bar">
+        <div class="brand">Machtalk</div>
+        <div class="tabs">
+          <button class="tab active" data-tab="me">My profile</button>
+        </div>
+      </header>
+
+      <section id="me" class="pane active">
+        <div id="session-info" class="session-info">
+          <div id="session-email" class="session-email"></div>
+          <button id="logout-btn" class="link-btn" type="button">Log out</button>
+        </div>
+
+        <h3>API Token</h3>
+        
+        <label class="lbl" for="api-token">Personal API token</label>
+        <textarea id="api-token" class="inp" rows="3" spellcheck="false" placeholder="sk-..."></textarea>
+        
+        <div class="row end">
+          <button id="save-token" class="btn primary">Save Token</button>
+        </div>
+        <div id="token-status" class="hint"></div>
+
+        <div class="divider"></div>
+
+        <h3>Your profile</h3>
+
+        <label class="lbl" for="native">Native language</label>
+        <select id="native" class="inp">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select>
+
+        <label class="lbl">Country (choose a flag or "auto")</label>
+        <div id="country-wrap"></div>
+
+        <label class="lbl">About me (optional)</label>
+        <textarea id="about" class="inp" rows="3" placeholder="Brief description"></textarea>
+
+        <div class="row end">
+          <button id="save-me" class="btn primary">Save</button>
+        </div>
+        <div id="me-status" class="hint"></div>
+
+        <div class="divider"></div>
+        <!-- Un solo texto de ayuda, el JS lo reemplaza pero NO crea un segundo -->
+        <p class="hint" id="help-hint">
+          The <strong>contact</strong> configuration appears as a modal
+          the first time you translate in each chat, and then you can edit it
+          from the <strong>gear (⚙️)</strong>.
+        </p>
+      </section>
+    </div>
   </div>
 
+  <script src="../src/infra/runtime/container.js"></script>
+  <script src="../src/infra/logging/logger.js"></script>
+  <script src="../src/shared/events/event-bus.js"></script>
+  <script src="../src/infra/storage/storage-driver.js"></script>
+  <script src="../src/infra/storage/storage-repository.js"></script>
+  <script src="../src/shared/lang/detector.js"></script>
+  <script src="../src/domain/auth/api-token.js"></script>
+  <script src="../src/domain/auth/user-account.js"></script>
+  <script src="../src/domain/auth/user-registration.js"></script>
+  <script src="../src/domain/auth/errors.js"></script>
+  <script src="../src/infra/auth/auth-repository.js"></script>
+  <script src="../src/app/auth/auth-events.js"></script>
+  <script src="../src/app/auth/auth-service.js"></script>
+  <script src="../src/domain/profile/user-profile.js"></script>
+  <script src="../src/domain/profile/contact-profile.js"></script>
+  <script src="../src/infra/profile/profile-repository.js"></script>
+  <script src="../src/app/profile/profile-events.js"></script>
+  <script src="../src/app/profile/profile-service.js"></script>
+  <script src="../src/interface/content/helpers/composer-helper.js"></script>
+  <script src="../src/domain/translation/translation-intent.js"></script>
+  <script src="../src/infra/translation/openai-adapter.js"></script>
+  <script src="../src/app/translation/translation-service.js"></script>
+  <script src="../src/app/translation/history-translation-service.js"></script>
+  <script src="../src/bootstrap/register-core.js"></script>
+  <script src="../src/bootstrap/register-auth.js"></script>
+  <script src="../src/bootstrap/register-profile.js"></script>
+  <script src="../src/bootstrap/register-translation.js"></script>
+  <script src="../src/bootstrap/expose.js"></script>
+  <script src="../src/interface/content/history/history-controller.js"></script>
+  <script src="../src/interface/content/profile/profile-controller.js"></script>
+  <script src="../src/interface/popup/auth-view-model.js"></script>
+  <script src="../src/interface/popup/profile-view-model.js"></script>
+  <script src="../src/interface/popup/popup-controller.js"></script>
+  <script src="../src/interface/popup/translation-controller.js"></script>
   <script src="../content/profile-store.js"></script>
   <script src="popup.js"></script>
 </body>

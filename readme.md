@@ -22,7 +22,7 @@
 - **Ctrl+K** → Translate selection or full message.
 
 ## ⚙️ Configuration
-- Change the AI model in `fetchTranslation()`.
+- Ajusta el modelo desde `TranslationService` (ver `src/infra/translation/openai-adapter.js`).
 - Customize overlay and button styles via embedded CSS.
 
 ## 🛠️ Built With
@@ -36,13 +36,27 @@
 - Multi-language support.
 - Dark mode for the overlay.
 
-## 🧑‍💻 Contributing
+## 🧑‍💻 Desarrollo
+
+El proyecto ahora utiliza una arquitectura por capas (dominio → aplicación → infraestructura → interfaz). Los servicios se resuelven vía contenedor (`window.WAT.resolve(...)`).
+
+### Ejecutar tests
+
+```bash
+npm install   # solo la primera vez
+npm test
+```
+
+Los tests (`node --test`) cubren las capas de dominio, servicios de autenticación/traducción y utilidades de storage.
+
+### Flujo de trabajo
+
 ```bash
 git checkout -b feature/your-feature
 git commit -m "feat: describe your feature"
 git push origin feature/your-feature
 ```
-Submit a Pull Request.
+Luego abre un Pull Request.
 
 ## 📜 License
 MIT License.
