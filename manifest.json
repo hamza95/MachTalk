@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WhatsApp Web Translator",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Translate and replace the WhatsApp Web composer text reliably.",
   "permissions": [
     "storage",
@@ -28,17 +28,18 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "https://web.whatsapp.com/*"
-      ],
+      "matches": ["https://web.whatsapp.com/*"],
       "run_at": "document_idle",
       "js": [
         "src/infra/runtime/container.js",
         "src/infra/logging/logger.js",
         "src/shared/events/event-bus.js",
+
         "src/infra/storage/storage-driver.js",
         "src/infra/storage/storage-repository.js",
+
         "src/shared/lang/detector.js",
+
         "src/domain/auth/api-token.js",
         "src/domain/auth/user-account.js",
         "src/domain/auth/user-registration.js",
@@ -46,21 +47,27 @@
         "src/infra/auth/auth-repository.js",
         "src/app/auth/auth-events.js",
         "src/app/auth/auth-service.js",
+
         "src/domain/profile/user-profile.js",
         "src/domain/profile/contact-profile.js",
         "src/infra/profile/profile-repository.js",
         "src/app/profile/profile-events.js",
         "src/app/profile/profile-service.js",
+
         "src/interface/content/helpers/composer-helper.js",
         "src/domain/translation/translation-intent.js",
+
         "src/infra/translation/openai-adapter.js",
+        "src/bootstrap/register-translation.js",
+
         "src/app/translation/translation-service.js",
         "src/app/translation/history-translation-service.js",
+
         "src/bootstrap/register-core.js",
         "src/bootstrap/register-auth.js",
         "src/bootstrap/register-profile.js",
-        "src/bootstrap/register-translation.js",
         "src/bootstrap/expose.js",
+
         "src/interface/content/profile/profile-controller.js",
         "src/interface/content/ui/overlay-controller.js",
         "src/interface/content/ui/gear-controller.js",
@@ -69,7 +76,9 @@
         "src/interface/content/history/history-flow-controller.js",
         "src/interface/content/listeners/global-hotkeys.js",
         "src/interface/content/translation-controller.js",
+
         "src/interface/content/commands/message-command-listener.js",
+
         "content/content.js"
       ]
     }

@@ -1,60 +1,68 @@
+// server.js
+require('dotenv').config();
 const express = require('express');
-const { MongoClient } = require('mongodb');
+const { MongoClient, ServerApiVersion } = require('mongodb');
 const bcrypt = require('bcrypt');
 const cors = require('cors');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://hamzaazmat619_db_user:EHbTxnXhKVZG0Pnx@cluster0.gjubylu.mongodb.net/';
+
+// .env example:
+// MONGODB_URI="mongodb+srv://<user>:<pass>@cluster0.gjubylu.mongodb.net/whatsapp_translator?retryWrites=true&w=majority&appName=MachTalk"
+const MONGODB_URI = process.env.MONGODB_URI;
 const DATABASE_NAME = 'whatsapp_translator';
 const COLLECTION_NAME = 'users';
 
 // Middleware
 app.use(cors({
-  origin: true, // Allow all origins for development
+  origin: true,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 app.use(express.json());
-
-// Handle preflight requests
 app.options('*', cors());
 
 let client;
 let db;
 let usersCollection;
 
-// Connect to MongoDB
+// MongoDB connection
 async function connectToMongoDB() {
-  try {
-    client = new MongoClient(MONGODB_URI);
-    await client.connect();
-    db = client.db(DATABASE_NAME);
-    usersCollection = db.collection(COLLECTION_NAME);
-    
-    // Create indexes
-    await usersCollection.createIndex({ email: 1 }, { unique: true });
-    await usersCollection.createIndex({ isActive: 1 });
-    
-    console.log('Connected to MongoDB successfully');
-  } catch (error) {
-    console.error('Failed to connect to MongoDB:', error);
-    process.exit(1);
+  if (db) return db;
+
+  if (!MONGODB_URI) {
+    throw new Error('Missing MONGODB_URI in .env');
   }
+
+  client = new MongoClient(MONGODB_URI, {
+    serverApi: {
+      version: ServerApiVersion.v1,
+      strict: true,
+      deprecationErrors: true,
+    },
+    maxPoolSize: 10,
+  });
+
+  await client.connect();
+  db = client.db(DATABASE_NAME);
+  await db.command({ ping: 1 });
+
+  usersCollection = db.collection(COLLECTION_NAME);
+  await usersCollection.createIndex({ email: 1 }, { unique: true });
+  await usersCollection.createIndex({ isActive: 1 });
+
+  console.log('✅ Connected to MongoDB Atlas and collection initialized');
+  return db;
 }
 
-// User registration endpoint
+// User registration
 app.post('/api/auth/signup', async (req, res) => {
   try {
-    console.log('=== SIGNUP REQUEST RECEIVED ===');
-    console.log('Headers:', req.headers);
-    console.log('Body:', req.body);
-    console.log('================================');
-    
-    const { email, password, displayName, confirmPassword } = req.body;
+    if (!usersCollection) return res.status(503).json({ error: 'Database not initialized' });
 
-    // Validation
+    const { email, password, displayName, confirmPassword } = req.body;
     if (!email || !password) {
       console.log('Validation failed: Missing email or password');
       return res.status(400).json({ error: 'Email and password are required' });
@@ -65,40 +73,38 @@ app.post('/api/auth/signup', async (req, res) => {
       return res.status(400).json({ error: 'Passwords do not match' });
     }
 
-    // Check if user already exists
     const existingUser = await usersCollection.findOne({ email });
     if (existingUser) {
+      console.log('User already exists');
       return res.status(409).json({ error: 'User already exists' });
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
     const now = Date.now();
 
-    // Create user
+    await usersCollection.updateMany({}, { $set: { isActive: false } });
+
     const user = {
       email,
       password: hashedPassword,
       displayName: displayName || email,
       createdAt: now,
       updatedAt: now,
-      isActive: true
+      isActive: true,
     };
 
-    // Set all other users as inactive
-    await usersCollection.updateMany({}, { $set: { isActive: false } });
-
     const result = await usersCollection.insertOne(user);
-    
+
+    console.log('User created and signed in successfully');
     res.status(201).json({
       success: true,
       message: 'User created and signed in successfully',
       user: {
         email: user.email,
         displayName: user.displayName,
-        createdAt: user.createdAt
+        createdAt: user.createdAt,
       },
-      userId: result.insertedId
+      userId: result.insertedId,
     });
   } catch (error) {
     console.error('Signup error:', error);
@@ -106,42 +112,43 @@ app.post('/api/auth/signup', async (req, res) => {
   }
 });
 
-// User login endpoint
+// User login
 app.post('/api/auth/signin', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    if (!usersCollection) return res.status(503).json({ error: 'Database not initialized' });
 
+    const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    // Find user
     const user = await usersCollection.findOne({ email });
     if (!user) {
+      console.log('Invalid credentials: user not found');
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Verify password
     const isValidPassword = await bcrypt.compare(password, user.password);
     if (!isValidPassword) {
+      console.log('Invalid credentials: wrong password');
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Set user as active
     await usersCollection.updateMany({}, { $set: { isActive: false } });
     await usersCollection.updateOne(
       { email },
       { $set: { isActive: true, updatedAt: Date.now() } }
     );
 
+    console.log('Login successful');
     res.json({
       success: true,
       message: 'Login successful',
       user: {
         email: user.email,
         displayName: user.displayName,
-        createdAt: user.createdAt
-      }
+        createdAt: user.createdAt,
+      },
     });
   } catch (error) {
     console.error('Signin error:', error);
@@ -149,12 +156,14 @@ app.post('/api/auth/signin', async (req, res) => {
   }
 });
 
-// Get active user endpoint
+// Get active user
 app.get('/api/auth/active', async (req, res) => {
   try {
+    if (!usersCollection) return res.status(503).json({ error: 'Database not initialized' });
+
     const activeUser = await usersCollection.findOne({ isActive: true });
-    
     if (!activeUser) {
+      console.log('No active user found');
       return res.status(404).json({ error: 'No active user' });
     }
 
@@ -163,8 +172,8 @@ app.get('/api/auth/active', async (req, res) => {
       user: {
         email: activeUser.email,
         displayName: activeUser.displayName,
-        createdAt: activeUser.createdAt
-      }
+        createdAt: activeUser.createdAt,
+      },
     });
   } catch (error) {
     console.error('Get active user error:', error);
@@ -172,24 +181,24 @@ app.get('/api/auth/active', async (req, res) => {
   }
 });
 
-// Logout endpoint
+// Logout
 app.post('/api/auth/logout', async (req, res) => {
   try {
+    if (!usersCollection) return res.status(503).json({ error: 'Database not initialized' });
+
     await usersCollection.updateMany({}, { $set: { isActive: false } });
-    
-    res.json({
-      success: true,
-      message: 'Logged out successfully'
-    });
+
+    console.log('Logged out successfully');
+    res.json({ success: true, message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// Root endpoint
+// Root
 app.get('/', (req, res) => {
-  res.json({ 
+  res.json({
     message: 'WhatsApp Web Translator API Server',
     status: 'Running',
     timestamp: new Date().toISOString(),
@@ -198,42 +207,43 @@ app.get('/', (req, res) => {
       signup: '/api/auth/signup',
       signin: '/api/auth/signin',
       active: '/api/auth/active',
-      logout: '/api/auth/logout'
-    }
+      logout: '/api/auth/logout',
+    },
   });
 });
 
-// Test endpoint for browser extensions
+// Test endpoint
 app.get('/api/test', (req, res) => {
-  res.json({ 
+  res.json({
     message: 'API is accessible from browser extension',
     timestamp: new Date().toISOString(),
-    origin: req.headers.origin || 'unknown'
+    origin: req.headers.origin || 'unknown',
   });
 });
 
-// Health check endpoint
+// Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date().toISOString() });
 });
 
 // Start server
 async function startServer() {
-  await connectToMongoDB();
-  
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-    console.log(`MongoDB URI: ${MONGODB_URI}`);
-  });
+  try {
+    await connectToMongoDB();
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error('❌ Failed to start server:', error);
+    process.exit(1);
+  }
 }
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('Shutting down server...');
-  if (client) {
-    await client.close();
-  }
+  if (client) await client.close();
   process.exit(0);
 });
 
-startServer().catch(console.error);
+startServer();
