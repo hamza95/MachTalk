@@ -155,17 +155,17 @@ module "acm_api" {
 # #############################################################
 # ## Backend API 
 # #############################################################
-# module "ecr_api" {
-#   source     = "../../modules/ecr"
-#   depends_on = [module.network]
-# 
-#   name            = var.name
-#   environment     = var.environment
-#   repository_name = join("", [var.name, "-", var.environment, "-", "api"])
-#   image_names     = [join("", [var.name, "-", var.environment, "-", "api"])]
-#   max_image_count = 5
-# }
-# 
+ module "ecr_api" {
+   source     = "../../modules/ecr"
+   depends_on = [module.network]
+ 
+   name            = var.name
+   environment     = var.environment
+   repository_name = join("", [var.name, "-", var.environment, "-", "api"])
+   image_names     = [join("", [var.name, "-", var.environment, "-", "api"])]
+   max_image_count = 5
+ }
+ 
 # #############################################################
 # ## MongoDB/DocumentDB
 # #############################################################
