@@ -253,3 +253,38 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+.env.*.secret
+
+# Secrets and API Keys
+*secret*
+*apikey*
+*api-key*
+*api_key*
+*apisecret*
+*api-secret*
+*access-token*
+*access_token*
+*private-key*
+*private_key*
+*credentials*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# Configuration files with secrets (use .example versions instead)
+config.local.js
+config.prod.js
+config.secret.js
+**/secrets/
+**/credentials/
+
+# Files commonly containing API keys (if they contain actual secrets)
+# Note: These patterns are for files that SHOULD contain secrets
+# Don't ignore the actual code files, but do ignore test/example versions
+*-secret.js
+*-credentials.js
+*-keys.js
+*example-secret*
+*mock-secret*
