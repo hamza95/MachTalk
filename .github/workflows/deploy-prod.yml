@@ -1,0 +1,142 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - production
+      - main
+    paths:
+      - 'server.js'
+      - 'package.json'
+      - 'Dockerfile'
+      - 'src/**'
+      - '.github/workflows/deploy-prod.yml'
+  workflow_dispatch:
+    inputs:
+      confirm_prod:
+        description: 'Type "DEPLOY" to confirm production deployment'
+        required: true
+        type: string
+
+env:
+  AWS_REGION: us-east-2
+  ENVIRONMENT: prod
+  APP_NAME: ticotalk
+  ECR_REPOSITORY: ${APP_NAME}-${ENVIRONMENT}-api
+
+jobs:
+  deploy:
+    name: Build and Deploy to Production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Confirm production deployment
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [ "${{ github.event.inputs.confirm_prod }}" != "DEPLOY" ]; then
+            echo "❌ Production deployment not confirmed. Must type 'DEPLOY'"
+            exit 1
+          fi
+          echo "✅ Production deployment confirmed"
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Get ECR repository URL
+        id: ecr-repo
+        run: |
+          REPO_URI=$(aws ecr describe-repositories \
+            --repository-names ${ECR_REPOSITORY} \
+            --region ${AWS_REGION} \
+            --query 'repositories[0].repositoryUri' \
+            --output text)
+          echo "repository_uri=$REPO_URI" >> $GITHUB_OUTPUT
+          echo "ECR Repository: $REPO_URI"
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ steps.ecr-repo.outputs.repository_uri }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          # Build Docker image
+          docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+          docker tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REPOSITORY:latest
+          docker tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REPOSITORY:prod-${{ github.run_number }}
+          
+          # Push tags
+          echo "Pushing image to ECR..."
+          docker push $ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REPOSITORY:latest
+          docker push $ECR_REPOSITORY:prod-${{ github.run_number }}
+          
+          echo "image=$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+          echo "✅ Successfully pushed $ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Get ECS cluster and service names
+        id: ecs-info
+        run: |
+          CLUSTER_NAME="${APP_NAME}-${ENVIRONMENT}-api-cluster"
+          SERVICE_NAME="${APP_NAME}-${ENVIRONMENT}-api-ecs-service"
+          
+          aws ecs describe-clusters --clusters $CLUSTER_NAME --region ${{ env.AWS_REGION }} || {
+            echo "⚠️ Cluster $CLUSTER_NAME not found"
+            echo "cluster_exists=false" >> $GITHUB_OUTPUT
+            exit 0
+          }
+          
+          echo "cluster_name=$CLUSTER_NAME" >> $GITHUB_OUTPUT
+          echo "service_name=$SERVICE_NAME" >> $GITHUB_OUTPUT
+          echo "cluster_exists=true" >> $GITHUB_OUTPUT
+
+      - name: Update ECS service
+        if: steps.ecs-info.outputs.cluster_exists == 'true'
+        run: |
+          CLUSTER=${{ steps.ecs-info.outputs.cluster_name }}
+          SERVICE=${{ steps.ecs-info.outputs.service_name }}
+          
+          echo "🚀 Deploying to production ECS service: $SERVICE"
+          
+          aws ecs update-service \
+            --cluster $CLUSTER \
+            --service $SERVICE \
+            --force-new-deployment \
+            --region ${{ env.AWS_REGION }}
+          
+          echo "✅ Production deployment initiated"
+          
+          # Wait for service to stabilize
+          echo "Waiting for service to stabilize..."
+          aws ecs wait services-stable \
+            --cluster $CLUSTER \
+            --services $SERVICE \
+            --region ${{ env.AWS_REGION }} || echo "⚠️ Service stabilization timeout"
+
+      - name: Deployment summary
+        run: |
+          echo "## 🚀 Production Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment**: Production 🎯" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image**: ${{ steps.build-image.outputs.image }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Run Number**: ${{ github.run_number }}" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.ecs-info.outputs.cluster_exists }}" == "true" ]; then
+            echo "- **ECS Cluster**: ${{ steps.ecs-info.outputs.cluster_name }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **ECS Service**: ${{ steps.ecs-info.outputs.service_name }}" >> $GITHUB_STEP_SUMMARY
+          fi
+

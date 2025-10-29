@@ -6,7 +6,7 @@ module "acm" {
   wait_for_validation       = false
   validation_method         = "DNS"
   
-  # DNS validation records should be created manually in GoDaddy
+  # DNS validation records are created via aws_route53_record resources
   # using the domain_validation_options output from this module
   
   tags = {

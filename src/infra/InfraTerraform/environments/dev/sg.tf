@@ -1,98 +1,72 @@
-# # AWS Load Balancer Security Group
-# resource "aws_security_group" "alb" {
-#   name = "${var.name}-${var.environment}-sg-alb"
+# AWS Load Balancer Security Group
+resource "aws_security_group" "alb" {
+  name = "${var.name}-${var.environment}-sg-alb"
+
+  vpc_id     = module.network.vpc_id
+  depends_on = [module.network]
+
+  ingress {
+    protocol         = "tcp"
+    from_port        = 80
+    to_port          = 80
+    cidr_blocks      = ["0.0.0.0/0"]
+    ipv6_cidr_blocks = ["::/0"]
+  }
+
+  ingress {
+    protocol         = "tcp"
+    from_port        = 443
+    to_port          = 443
+    cidr_blocks      = ["0.0.0.0/0"]
+    ipv6_cidr_blocks = ["::/0"]
+  }
+
+  egress {
+    protocol         = "-1"
+    from_port        = 0
+    to_port          = 0
+    cidr_blocks      = ["0.0.0.0/0"]
+    ipv6_cidr_blocks = ["::/0"]
+  }
+
+  tags = {
+    Name        = "${var.name}-${var.environment}-sg-alb"
+    Environment = var.environment
+    Terraform   = "Yes"
+  }
+}
 # 
-#   vpc_id     = module.network.vpc_id
-#   depends_on = [module.network]
-# 
-#   ingress {
-#     protocol         = "tcp"
-#     from_port        = 80
-#     to_port          = 80
-#     cidr_blocks      = ["0.0.0.0/0"]
-#     ipv6_cidr_blocks = ["::/0"]
-#   }
-# 
-#   ingress {
-#     protocol         = "tcp"
-#     from_port        = 443
-#     to_port          = 443
-#     cidr_blocks      = ["0.0.0.0/0"]
-#     ipv6_cidr_blocks = ["::/0"]
-#   }
-# 
-#   egress {
-#     protocol         = "-1"
-#     from_port        = 0
-#     to_port          = 0
-#     cidr_blocks      = ["0.0.0.0/0"]
-#     ipv6_cidr_blocks = ["::/0"]
-#   }
-# 
-#   tags = {
-#     Name        = "${var.name}-${var.environment}-sg-alb"
-#     Environment = var.environment
-#     Terraform   = "Yes"
-#   }
-# }
-# 
-# # /envs/dev/sg.tf
-# # ECS Tasks Security Group (Enhanced for IoT and MSK)
-# resource "aws_security_group" "ecs_tasks" {
-#   name       = "${var.name}-${var.environment}-sg-task"
-#   vpc_id     = module.network.vpc_id
-#   depends_on = [module.network]
-# 
-#   # Existing ingress rules (keep as-is)
-#   ingress {
-#     description      = "Allow all TCP from anywhere"
-#     from_port        = 0
-#     to_port          = 65535
-#     protocol         = "tcp"
-#     cidr_blocks      = ["0.0.0.0/0"]
-#     ipv6_cidr_blocks = ["::/0"]
-#   }
-# 
-#   ingress {
-#     protocol         = "tcp"
-#     from_port        = local.app_port
-#     to_port          = local.app_port
-#     cidr_blocks      = ["0.0.0.0/0"]
-#     ipv6_cidr_blocks = ["::/0"]
-#   }
-# 
-#   ingress {
-#     description = "RDS"
-#     from_port   = 5432
-#     to_port     = 5432
-#     protocol    = "tcp"
-#     cidr_blocks = ["0.0.0.0/0"]
-#   }
-# 
-#   ingress {
-#     description = "ElastiCache"
-#     from_port   = 6379
-#     to_port     = 6379
-#     protocol    = "tcp"
-#     cidr_blocks = ["0.0.0.0/0"]
-#   }
-# 
-#   # General egress rule (allows all outbound traffic)
-#   egress {
-#     protocol         = "-1"
-#     from_port        = 0
-#     to_port          = 0
-#     cidr_blocks      = ["0.0.0.0/0"]
-#     ipv6_cidr_blocks = ["::/0"]
-#   }
-# 
-#   tags = {
-#     Name        = "${var.name}-${var.environment}-sg-task"
-#     Environment = var.environment
-#     Component   = "ECS-Tasks"
-#     Terraform   = "Yes"
-#   }
-# }
+# ECS Tasks Security Group
+resource "aws_security_group" "ecs_tasks" {
+  name       = "${var.name}-${var.environment}-sg-task"
+  vpc_id     = module.network.vpc_id
+  depends_on = [module.network]
+
+  # Allow traffic from ALB security group
+  ingress {
+    description     = "Allow traffic from ALB"
+    from_port       = local.app_port
+    to_port         = local.app_port
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb.id]
+  }
+
+  # Allow HTTPS for MongoDB Atlas
+  egress {
+    description      = "Allow all outbound traffic"
+    protocol         = "-1"
+    from_port        = 0
+    to_port          = 0
+    cidr_blocks      = ["0.0.0.0/0"]
+    ipv6_cidr_blocks = ["::/0"]
+  }
+
+  tags = {
+    Name        = "${var.name}-${var.environment}-sg-task"
+    Environment = var.environment
+    Terraform   = "Yes"
+  }
+}
 # 
 # # Security Group for EKS Cluster
 # resource "aws_security_group" "cluster_sg" {

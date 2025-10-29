@@ -4,20 +4,11 @@ variable "name" {
 }
 variable "site_domain" {
   description = "The name of your domain"
-  default     = "ticotalk.com"
+  default     = "tico-talk.com"
 }
 variable "api_domain" {
   description = "The name of your api"
   default     = "dev.api"
-}
-variable "GODADDY_API_KEY" {
-  type      = string
-  sensitive = true
-}
-
-variable "GODADDY_API_SECRET" {
-  type      = string
-  sensitive = true
 }
 variable "account_id" {
   description = "Your AWS account ID"
@@ -185,4 +176,8 @@ variable "mongodb_apply_immediately" {
   description = "Apply MongoDB changes immediately"
   type        = bool
   default     = false
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM Certificate ARN"
 }

@@ -6,11 +6,6 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 6.4.0"
     }
-    godaddy = {
-
-      source = "n3integration/godaddy"
-      # version = "~> 1.15"
-    }
   }
 }
 # Provider
@@ -18,37 +13,7 @@ provider "aws" {
   region  = var.region
   profile = "ticotalk-aws"
 }
-provider "godaddy" {
-  key    = var.GODADDY_API_KEY
-  secret = var.GODADDY_API_SECRET
-}
 
-# resource "random_password" "random_password" {
-#   count       = 5
-#   length      = 24
-#   min_upper   = 1
-#   min_lower   = 1
-#   min_numeric = 1
-#   numeric     = true
-#   special     = false
-# }
-# 
-# resource "random_password" "random_keys" {
-#   length      = 36
-#   min_upper   = 1
-#   min_lower   = 1
-#   min_numeric = 1
-#   numeric     = true
-#   special     = true
-# }
-# 
-# resource "random_string" "rnd" {
-#   length      = 8
-#   min_numeric = 4
-#   special     = false
-#   lower       = true
-# }
-# 
 locals {
   app_name               = "${var.name}-${var.environment}-api"
   app_port               = 8000
@@ -83,89 +48,42 @@ module "network" {
   nat_instance_enabled    = var.nat_instance_enabled
   nat_instance_type       = var.nat_instance_type
 }
-# ##############################################
-# ## Backend API 
-# ##############################################
-module "acm_api" {
-  source = "../../modules/acm"
 
-  name                  = var.name
-  environment           = var.environment
-  domain_name           = "${var.api_domain}.${var.site_domain}"
-  alternate_domain_name = ["www.${var.api_domain}.${var.site_domain}"]
+# ################################################
+# ## Backend API
+# ################################################
+module "alb_api" {
+  source     = "../../modules/alb"
+  depends_on = [module.network]
 
-  #   # Note: DNS validation records should be created in GoDaddy
-  #   # using godaddy_domain_record resources (see api_acm_certificate_records)
+  name        = var.name
+  environment = var.environment
+
+  alb_name                   = join("", [var.name, "-", var.environment, "-", "alb-device-api"])
+  vpc_id                     = module.network.vpc_id
+  public_subnet_ids          = module.network.public_subnet_ids
+  security_group_ids         = [aws_security_group.alb.id]
+  alb_tls_cert_arn           = var.acm_certificate_arn
+  health_check_url           = "/api/health"
+  enable_deletion_protection = true
 }
 
-# Uncomment this after adding valid PRODUCTION GoDaddy API credentials
-# Get credentials from: https://developer.godaddy.com/keys
-# resource "godaddy_domain_record" "api_acm_certificate_records" {
-#   depends_on = [module.acm_api]
-#
-#   for_each = {
-#     for dvo in module.acm_api.acm_certificate_domain_validation_options : dvo.domain_name => {
-#       name  = trimsuffix(dvo.resource_record_name, ".${var.site_domain}.")
-#       type  = dvo.resource_record_type
-#       data  = trimsuffix(dvo.resource_record_value, ".")
-#     }
-#   }
-#
-#   domain = var.site_domain
-#
-#   record {
-#     name = each.value.name
-#     type = each.value.type
-#     data = each.value.data
-#     ttl  = 600
-#   }
-# }
-# # ################################################
-# ## Backend API
-# # ################################################
-# module "alb_api" {
-#   source     = "../../modules/alb"
-#   depends_on = [module.network, module.api_acm]
-# 
-#   name        = var.name
-#   environment = var.environment
-# 
-#   alb_name                   = join("", [var.name, "-", var.environment, "-", "alb-device-api"])
-#   vpc_id                     = module.network.vpc_id
-#   public_subnet_ids          = module.network.public_subnet_ids
-#   security_group_ids         = [aws_security_group.alb.id]
-#   alb_tls_cert_arn           = module.api_acm.acm_certificate_arn
-#   health_check_url           = "/health"
-#   enable_deletion_protection = true
-# }
-# 
-# resource "godaddy_domain_record" "api_alb_redirect" {
-#   depends_on = [module.api_acm, module.alb_api]
-#   
-#   domain = var.site_domain
-#   
-#   record {
-#     name = var.api_domain
-#     type = "CNAME"
-#     data = module.alb_api.aws_lb_dns
-#     ttl  = 600
-#   }
-# }
+
 # 
 # #############################################################
 # ## Backend API 
 # #############################################################
- module "ecr_api" {
-   source     = "../../modules/ecr"
-   depends_on = [module.network]
- 
-   name            = var.name
-   environment     = var.environment
-   repository_name = join("", [var.name, "-", var.environment, "-", "api"])
-   image_names     = [join("", [var.name, "-", var.environment, "-", "api"])]
-   max_image_count = 5
- }
- 
+module "ecr_api" {
+  source     = "../../modules/ecr"
+  depends_on = [module.network]
+
+  name            = var.name
+  environment     = var.environment
+  repository_name = join("", [var.name, "-", var.environment, "-", "api"])
+  image_names     = [join("", [var.name, "-", var.environment, "-", "api"])]
+  max_image_count = 5
+}
+
 # #############################################################
 # ## MongoDB/DocumentDB
 # #############################################################
@@ -208,46 +126,49 @@ module "acm_api" {
 #   ]
 # }
 # 
-# module "ecs_api" {
-#   source = "../../modules/ecs"
-# 
-#   depends_on = [
-#     module.network,
-#     module.ecr_api,
-#     module.alb_api
-# 
-#   ]
-# 
-#   name             = var.name
-#   region           = var.region
-#   environment      = var.environment
-#   cluster_name     = join("", [var.name, "-", var.environment, "-", "api-cluster"])
-#   family           = join("", [var.name, "-", var.environment, "-", "api-task-def"])
-#   ecs_service_name = join("", [var.name, "-", var.environment, "-", "api-ecs-service"])
-# 
-#   app_name           = local.app_name
-#   private_subnet_ids = module.network.private_subnet_ids
-#   security_group_ids = [
-#     module.network.vpc_default_security_group_id,
-#     aws_security_group.ecs_tasks.id,
-#     aws_security_group.alb.id
-#   ]
-#   fargate_cpu            = 1024
-#   fargate_memory         = 2048
-#   app_port               = local.app_port
-#   ecr_repository_url     = module.ecr_api.repository_url
-#   target_group_arn       = module.alb_api.target_group_arn
-#   logs_retention_in_days = local.logs_retention_in_days
-#   enable_ssl             = true
-#   enable_auto_scaling    = true
-#   min_capacity           = 1
-#   max_capacity           = 3
-# 
-#   task_role_arn = module.iot_core.ecs_task_role_arn
-# 
-#   environment_variables = {}
-# 
-#   secrets = {
-#     join("", [var.name, "_", var.environment, "_", "secret_keys"]) = aws_secretsmanager_secret.app_secret.arn
-#   }
-# }
+module "ecs_api" {
+  source = "../../modules/ecs"
+
+  depends_on = [
+    module.network,
+    module.ecr_api,
+    module.alb_api
+  ]
+
+  name             = var.name
+  region           = var.region
+  environment      = var.environment
+  cluster_name     = join("", [var.name, "-", var.environment, "-", "api-cluster"])
+  family           = join("", [var.name, "-", var.environment, "-", "api-task-def"])
+  ecs_service_name = join("", [var.name, "-", var.environment, "-", "api-ecs-service"])
+
+  app_name           = local.app_name
+  private_subnet_ids = module.network.private_subnet_ids
+  security_group_ids = [
+    module.network.vpc_default_security_group_id,
+    aws_security_group.ecs_tasks.id,
+    aws_security_group.alb.id
+  ]
+  fargate_cpu            = 1024
+  fargate_memory         = 2048
+  app_port               = local.app_port
+  ecr_repository_url     = module.ecr_api.repository_url
+  target_group_arn       = module.alb_api.target_group_arn
+  logs_retention_in_days = local.logs_retention_in_days
+  enable_ssl             = true
+  enable_auto_scaling    = true
+  min_capacity           = 1
+  max_capacity           = 3
+
+  environment_variables = {
+    PORT     = "8000"
+    NODE_ENV = "production"
+  }
+
+  secrets = {}
+
+  # Optional: Add MongoDB URI from Secrets Manager when available
+  # secrets = {
+  #   MONGODB_URI = aws_secretsmanager_secret.mongodb_uri.arn
+  # }
+}

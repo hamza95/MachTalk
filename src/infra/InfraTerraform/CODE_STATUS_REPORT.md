@@ -50,7 +50,7 @@ Configuration:         ✅ VALID
 ✅ Provider: AWS (region: var.region, profile: ticotalk-aws)
 ✅ Provider: GoDaddy (needs valid credentials)
 ✅ Module: network (VPC & Subnets)
-✅ Module: acm_api (SSL Certificate for dev.api.ticotalk.com)
+✅ Module: acm_api (SSL Certificate for dev.api.tico-talk.com)
 ```
 
 ### Currently Commented Out:
@@ -128,9 +128,9 @@ aws sts get-caller-identity --profile ticotalk-aws
 
 ### ✅ Domain Configuration
 ```hcl
-site_domain = "ticotalk.com"
+site_domain = "tico-talk.com"
 api_domain  = "dev.api"
-Full domain = "dev.api.ticotalk.com"
+Full domain = "dev.api.tico-talk.com"
 ```
 
 ---
@@ -159,7 +159,7 @@ terraform apply
 2. Uncommenting GoDaddy DNS record resource
 
 **Will Create:**
-- ACM certificate for dev.api.ticotalk.com
+- ACM certificate for dev.api.tico-talk.com
 - DNS validation records in GoDaddy
 - Certificate validation
 
@@ -210,7 +210,7 @@ terraform apply
 | Subnets | Multiple | Public/private networking |
 | Internet Gateway | 1 | Internet access |
 | NAT Gateway | var.max_nats | Private subnet internet |
-| ACM Certificate | 1 | SSL for dev.api.ticotalk.com |
+| ACM Certificate | 1 | SSL for dev.api.tico-talk.com |
 | DNS Records | 2-3 | Certificate validation |
 | Security Groups | 4 | Firewall rules |
 | ALB | 1 | Load balancing |
